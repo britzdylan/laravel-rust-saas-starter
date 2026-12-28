@@ -86,9 +86,11 @@ CI is off, so these runs are the only check.
 
 ### 9. Pull request
 
-1. Commit with a conventional message and push the branch.
-2. Open a pull request with `Closes #<number>`. Give the summary, the path of the spec, the package decision, the framework version, the result of each check, and what was not tested.
-3. Do not merge.
+1. Commit the change with a conventional message.
+2. Run `npm run release`. It updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`. Commit the result as `chore(release): <version>`.
+3. Push the branch.
+4. Open a pull request with `Closes #<number>`. Give the summary, the path of the spec, the package decision, the framework version, the result of each check, and what was not tested.
+5. Do not merge.
 
 ## When to stop
 

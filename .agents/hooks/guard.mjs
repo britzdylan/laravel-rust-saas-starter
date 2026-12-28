@@ -40,7 +40,7 @@ const CHANGES_GIT =
     /\bgit\b[^;&|\n]*?\s(commit|push|checkout|switch|reset|restore|stash|clean|rebase|merge|cherry-pick|revert)(\s|$)/;
 const READS_CHANGES = /\bgit\b[^;&|\n]*?\s(diff|show|log|blame|format-patch)(\s|$)/;
 const SAFE_VARIABLES = /^(CI|DATABASE_URL|POSTGRES_PORT|MAILPIT_SMTP_PORT|MAILPIT_UI_PORT|CARGO_TERM_COLOR)=/;
-const NPM_SCRIPTS = ['build', 'build:ssr', 'check', 'test:e2e', 'types:check'];
+const NPM_SCRIPTS = ['build', 'build:ssr', 'check', 'release:check', 'test:release', 'test:e2e', 'types:check'];
 
 const SHELL_TOOLS = new Set(['Bash', 'bash', 'shell']);
 const FILE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'edit', 'write']);
@@ -157,7 +157,7 @@ function allowNpm([command, ...args], lead) {
         return false;
     }
     if (command === 'run') {
-        return NPM_SCRIPTS.includes(args[0]) || (lead && args[0] === 'services:up');
+        return NPM_SCRIPTS.includes(args[0]) || (lead && ['services:up', 'release'].includes(args[0]));
     }
 
     return ['info', 'ls', 'search', 'view'].includes(command) || (lead && command === 'ci');

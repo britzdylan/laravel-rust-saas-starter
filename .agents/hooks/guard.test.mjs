@@ -82,6 +82,9 @@ test('the orchestrator reads, runs the checks and makes the pull request', () =>
         'node .agents/skills/checking-framework-version/scripts/check.mjs',
         'cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test 2>&1 | tail -50',
         'npm run types:check; npm run check; npm run build; npm run test:e2e',
+        'npm run release',
+        'npm run release:check',
+        'npm run test:release',
         'rg -n "fn show" src >/dev/null',
     ];
 
@@ -131,6 +134,7 @@ test('the planner and the reviewer only read', () => {
         assert.equal(allows(agent, bash('git add -A')), false);
         assert.equal(allows(agent, bash('gh api repos/o/r/issues -f title=x')), false);
         assert.equal(allows(agent, bash('gh pr create --title x')), false);
+        assert.equal(allows(agent, bash('npm run release')), false);
     }
 });
 

@@ -152,6 +152,16 @@ npm run issue -- 11 --opencode   # OpenCode
 
 [`docs/agent-loop.md`](docs/agent-loop.md) explains the agents and the steps.
 
+## Releases
+
+Each pull request into `master` must have a release. Run the release command after the commits of the branch:
+
+```bash
+npm run release
+```
+
+It checks the conventional commits, bumps `Cargo.toml` and `Cargo.lock`, and adds the entry in `CHANGELOG.md`. Commit the result as `chore(release): <version>`. `.github/workflows/release.yml` runs `npm run release:check` on each pull request into `master` and fails when a release did not run. [`AGENTS.md`](AGENTS.md) has the rules.
+
 ## Project notes and deployment
 
 - [`AGENTS.md`](AGENTS.md) has the folder layout and the conventions.

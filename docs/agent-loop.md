@@ -24,7 +24,7 @@ Claude Code asks for permission as usual. To accept file edits without a questio
 
 | Agent | Work | Edits | Skills |
 | --- | --- | --- | --- |
-| `orchestrator` | Manages the loop, reviews the spec, asks you, commits, opens the pull request | nothing | `checking-framework-version` |
+| `orchestrator` | Manages the loop, reviews the spec, asks you, commits, runs the release, opens the pull request | nothing | `checking-framework-version` |
 | `story-planner` | Writes the spec from the issue | `docs/specs/` | `writing-laravel-rust-apps`, `checking-for-packages` |
 | `backend` | Rust, database, mail views, configuration, framework upgrades | `src/`, `database/`, `resources/views/`, `packages/`, project files | framework, database, validation, auth, queues |
 | `frontend` | React and TypeScript | `resources/js/`, `resources/css/`, `public/`, npm and Vite files | `inertia-frontend` |
@@ -42,7 +42,7 @@ Claude Code asks for permission as usual. To accept file edits without a questio
 6. `tester`. A failure goes back to the agent that owns the code.
 7. `reviewer`. A finding goes back in the same way.
 8. All checks run on your computer.
-9. Pull request.
+9. Commit the change with a conventional message, run `npm run release`, commit the release, and open the pull request.
 
 After 3 rounds without success, the orchestrator stops and asks you.
 

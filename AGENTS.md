@@ -19,6 +19,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - `tests/` — Functional tests (`#[laravel::test]`). Unit tests are in `tests/unit/`.
 - `e2e/` — Browser tests (Playwright).
 - `docs/specs/` — One spec for each issue.
+- `scripts/` — The release command and its tests. `CHANGELOG.md` holds the release notes.
 - `.agents/` — The agents, guard and skills of the [agent loop](docs/agent-loop.md).
 - `.claude/`, `.opencode/`, `.codex/` — The agent loop files for Claude Code, OpenCode and Codex.
 - `packages/` — Reusable Laravel for Rust packages (workspace crates with a `ServiceProvider`), registered in `src/app.rs` with `with_providers`. Each has its own `tests/`.
@@ -33,6 +34,8 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 - Browser tests: `npm run test:e2e` (needs Postgres and Mailpit).
+- Write a release: `npm run release` (bumps `Cargo.toml` and `Cargo.lock`, and adds the entry in `CHANGELOG.md` from the commits since `origin/master`).
+- Check a release: `npm run release:check` / `npm run test:release`
 - Test the agent guard and the version check: `npm run test:agents`
 
 ## Conventions
@@ -52,9 +55,19 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Browser tests in `e2e/` cover all user stories, with the good cases and the bad cases.
 - Write a test from the requirement (the issue or the spec), not from the code. When a test agrees with the requirement and fails, fix the code.
 
+## Releases
+
+The decision is from the owner of the release check.
+
+- Each pull request into `master` must have a release: a semantic version bump, conventional commits and a changelog entry.
+- The version is `[package] version` in `Cargo.toml`. `Cargo.lock` has the same version.
+- Run `npm run release` after the commits of the branch. It checks the commits, then writes `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`. Commit the result as `chore(release): <version>`.
+- A `feat` commit needs a minor bump. A `fix` or other conventional commit needs a patch bump. A `!` or a `BREAKING CHANGE:` footer needs a major bump.
+- `.github/workflows/release.yml` runs `npm run test:release` and `npm run release:check` on each pull request into `master`. It fails when a release did not run.
+
 ## Checks and CI
 
-CI is off while the product is in early development. `.github/workflows/ci.yml` runs only when a person starts it. Before you open a pull request, run all of these on your computer:
+The application CI in `.github/workflows/ci.yml` is off while the product is in early development. It runs only when a person starts it. The release check in `.github/workflows/release.yml` runs on each pull request into `master`. Before you open a pull request, run all of these on your computer:
 
 ```sh
 cargo fmt --check
@@ -64,9 +77,10 @@ npm run types:check
 npm run check
 npm run build
 npm run test:e2e
+npm run test:release
 ```
 
-To turn CI on again, add `push` and `pull_request` to `on:` in the workflow.
+To turn the application CI on again, add `push` and `pull_request` to `on:` in `.github/workflows/ci.yml`.
 
 ## Framework version
 

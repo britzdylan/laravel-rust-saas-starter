@@ -1,0 +1,40 @@
+name: Release
+
+# Runs on each pull request into master. It fails if the branch has no release: a semantic version bump, conventional
+# commits and a changelog entry.
+on:
+    pull_request:
+        branches: [master]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    release:
+        name: Release
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - name: Fetch the base commit
+              env:
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              run: git fetch --no-tags origin "$BASE_SHA"
+
+            - name: Test the release command
+              run: npm run test:release
+
+            - name: Check the release
+              env:
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              run: npm run release:check
