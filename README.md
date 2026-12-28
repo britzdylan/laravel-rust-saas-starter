@@ -142,10 +142,12 @@ database.
 
 ## Run an issue with agents
 
-With [Claude Code](https://claude.com/claude-code), one command takes a GitHub issue to a pull request:
+With [Claude Code](https://claude.com/claude-code), Codex or OpenCode, one command takes a GitHub issue to a pull request:
 
 ```bash
-npm run issue -- 11
+npm run issue -- 11              # Claude Code
+npm run issue -- 11 --codex      # Codex
+npm run issue -- 11 --opencode   # OpenCode
 ```
 
 [`docs/agent-loop.md`](docs/agent-loop.md) explains the agents and the steps.

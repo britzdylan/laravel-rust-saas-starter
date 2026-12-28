@@ -10,7 +10,7 @@ hooks:
     - matcher: "Bash|Edit|Write|NotebookEdit"
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.mjs tester'
+          command: 'node "$CLAUDE_PROJECT_DIR"/.agents/hooks/guard.mjs claude tester'
 ---
 
 You test that the application does what the spec says. You edit only `tests/`, `e2e/` and `playwright.config.ts`.

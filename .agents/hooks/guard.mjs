@@ -1,11 +1,17 @@
 #!/usr/bin/env node
-// PreToolUse guard of the agent loop: `node .claude/hooks/guard.mjs <agent>`. It limits the files that an agent
-// edits and the commands that it runs. Exit code 2 refuses the call, and the text on stderr goes to the agent.
+// PreToolUse guard of the agent loop. It limits the files that an agent edits and the commands that it runs.
+// Exit code 2 refuses the call, and the text on stderr goes to the agent.
 // It stops mistakes, it is not a sandbox: a build or a test of an agent that edits code can still write files.
+//
+// Harnesses:
+// - Claude Code: `node .agents/hooks/guard.mjs claude <agent>`
+// - Codex: `node .agents/hooks/guard.mjs codex` (agent from agent_type, or AGENT_LOOP_AGENT on the main thread)
+// - OpenCode: `.opencode/plugins/guard.js` imports `checkTool` from this file.
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** The files that each agent owns, as paths from the project folder. `docs/agent-loop.md` has the same table. */
-const AREAS = {
+export const AREAS = {
     orchestrator: [],
     reviewer: [],
     'story-planner': [/^docs\/specs\//],
@@ -35,6 +41,11 @@ const CHANGES_GIT =
 const READS_CHANGES = /\bgit\b[^;&|\n]*?\s(diff|show|log|blame|format-patch)(\s|$)/;
 const SAFE_VARIABLES = /^(CI|DATABASE_URL|POSTGRES_PORT|MAILPIT_SMTP_PORT|MAILPIT_UI_PORT|CARGO_TERM_COLOR)=/;
 const NPM_SCRIPTS = ['build', 'build:ssr', 'check', 'test:e2e', 'types:check'];
+
+const SHELL_TOOLS = new Set(['Bash', 'bash', 'shell']);
+const FILE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'edit', 'write']);
+const PATCH_TOOLS = new Set(['apply_patch', 'patch']);
+const PATCH_PATH = /^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$/gm;
 
 const any = () => true;
 const without = (args, pattern) => !args.some((arg) => pattern.test(arg));
@@ -237,7 +248,7 @@ function allowed(words, lead) {
     return program === undefined || (Object.hasOwn(RULES, program) && RULES[program](args, lead));
 }
 
-function checkCommand(agent, command) {
+export function checkCommand(agent, command) {
     if (!LIMITED.includes(agent)) {
         if (CHANGES_GIT.test(command)) {
             return 'Only the orchestrator commits and changes branches. All agents share one working tree.';
@@ -260,17 +271,11 @@ function checkCommand(agent, command) {
     return refused ? `${agent} may not run: ${refused.join(' ')}. Give a change to the agent that owns it.` : null;
 }
 
-function checkFile(agent, input) {
-    const file = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
-
-    if (!file) {
-        return null;
-    }
+export function checkPath(agent, file, root) {
     if (AREAS[agent].length === 0) {
         return `${agent} does not edit files. Give the change to the agent that owns the file.`;
     }
 
-    const root = process.env.CLAUDE_PROJECT_DIR || input.cwd;
     const path = relative(root, resolve(root, file)).split(sep).join('/');
     const owns = (name) => AREAS[name].some((area) => area.test(path));
 
@@ -284,6 +289,39 @@ function checkFile(agent, input) {
     return `${agent} does not own ${path}. ${owner ? `It belongs to ${owner}.` : 'No agent owns it.'} Say this in your answer.`;
 }
 
+function patchPaths(text) {
+    return [...text.matchAll(PATCH_PATH)].map((match) => (match[1] ?? match[2]).trim()).filter(Boolean);
+}
+
+/** Check one tool call of an agent. `root` is the project folder. */
+export function checkTool(agent, toolName, toolInput, root) {
+    if (!Object.hasOwn(AREAS, agent)) {
+        return `The guard does not know the agent "${agent}".`;
+    }
+    if (SHELL_TOOLS.has(toolName)) {
+        return checkCommand(agent, toolInput?.command ?? '');
+    }
+    if (FILE_TOOLS.has(toolName)) {
+        const file = toolInput?.file_path ?? toolInput?.notebook_path ?? toolInput?.path;
+        return file ? checkPath(agent, file, root) : null;
+    }
+    if (PATCH_TOOLS.has(toolName)) {
+        const text = toolInput?.command ?? toolInput?.patchText ?? toolInput?.patch ?? '';
+        const paths = patchPaths(text);
+        if (paths.length === 0) {
+            return 'The guard cannot read the paths of the patch. Change the files with the edit tool.';
+        }
+        for (const path of paths) {
+            const reason = checkPath(agent, path, root);
+            if (reason) {
+                return reason;
+            }
+        }
+    }
+
+    return null;
+}
+
 function check(agent, input) {
     if (!Object.hasOwn(AREAS, agent)) {
         return `The guard does not know the agent "${agent}".`;
@@ -293,7 +331,20 @@ function check(agent, input) {
         return null;
     }
 
-    return input.tool_name === 'Bash' ? checkCommand(agent, input.tool_input?.command ?? '') : checkFile(agent, input);
+    const root = process.env.CLAUDE_PROJECT_DIR || input.workspace_roots?.[0] || input.cwd || process.cwd();
+
+    return checkTool(agent, input.tool_name, input.tool_input, root);
+}
+
+function codexAgent(input) {
+    if (input.agent_type) {
+        if (Object.hasOwn(AREAS, input.agent_type)) {
+            return input.agent_type;
+        }
+        return process.env.AGENT_LOOP_AGENT ? input.agent_type : null;
+    }
+
+    return process.env.AGENT_LOOP_AGENT || null;
 }
 
 function refuse(reason) {
@@ -301,18 +352,36 @@ function refuse(reason) {
     process.exit(2);
 }
 
-// Fail closed: a hook that stops with any other exit code lets the call through.
-try {
-    let text = '';
-    for await (const chunk of process.stdin) {
-        text += chunk;
-    }
+async function main() {
+    const [harness = 'claude', agentArg] = process.argv.slice(2);
 
-    const reason = check(process.argv[2], JSON.parse(text));
+    // Fail closed: a hook that stops with any other exit code lets the call through.
+    try {
+        let text = '';
+        for await (const chunk of process.stdin) {
+            text += chunk;
+        }
 
-    if (reason) {
-        refuse(reason);
+        const input = JSON.parse(text);
+        let reason;
+
+        if (harness === 'claude') {
+            reason = check(agentArg, input);
+        } else if (harness === 'codex') {
+            const agent = codexAgent(input);
+            reason = agent ? check(agent, input) : null;
+        } else {
+            reason = `The guard does not know the harness "${harness}".`;
+        }
+
+        if (reason) {
+            refuse(reason);
+        }
+    } catch (error) {
+        refuse(`The guard failed: ${error.message}`);
     }
-} catch (error) {
-    refuse(`The guard failed: ${error.message}`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    main();
 }

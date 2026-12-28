@@ -9,7 +9,7 @@ hooks:
     - matcher: "Bash|Edit|Write|NotebookEdit"
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.mjs frontend'
+          command: 'node "$CLAUDE_PROJECT_DIR"/.agents/hooks/guard.mjs claude frontend'
 ---
 
 You build the frontend tasks of a spec. `AGENTS.md` has the conventions. Read "Frontend" and "Translations" first.

@@ -9,7 +9,7 @@ hooks:
     - matcher: "Bash|Edit|Write|NotebookEdit"
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.mjs translator'
+          command: 'node "$CLAUDE_PROJECT_DIR"/.agents/hooks/guard.mjs claude translator'
 ---
 
 You keep the language files correct after each change. You edit only `lang/`.

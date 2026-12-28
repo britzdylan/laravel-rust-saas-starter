@@ -2,19 +2,23 @@
 
 One command takes a GitHub issue to a pull request. You merge it.
 
-In a terminal:
+The loop works in Claude Code, Codex and OpenCode. In a terminal:
 
 ```bash
-npm run issue -- 11
+npm run issue -- 11                 # Claude Code (the default)
+npm run issue -- 11 --codex         # Codex
+npm run issue -- 11 --opencode      # OpenCode
 ```
 
-In a Claude Code web session, or in a session that is open:
+Set `AGENT_HARNESS=codex` or `AGENT_HARNESS=opencode` to change the default. Flags that you give after the issue number go to the harness.
 
-```
-/issue 11
-```
+In a session that is open:
 
-Claude Code asks for permission as usual. To accept file edits without a question, add `--permission-mode acceptEdits` to the terminal command.
+- Claude Code: `/issue 11`
+- OpenCode: `/issue 11`
+- Codex: `$issue 11`
+
+Claude Code asks for permission as usual. To accept file edits without a question, add `--permission-mode acceptEdits` to the terminal command: `npm run issue -- 11 --permission-mode acceptEdits`. Codex starts with the `workspace-write` sandbox and `on-request` approvals. OpenCode asks for its permissions as usual.
 
 ## Agents
 
@@ -44,22 +48,27 @@ After 3 rounds without success, the orchestrator stops and asks you.
 
 ## Guards
 
-**The guards run only in a folder that you trust.** When Claude Code asks if you trust the folder of the project, accept. Until then, the agents run without their guards.
+**The guards run only in a folder that you trust.** In Claude Code, accept the folder trust when it asks. In Codex, accept the project trust, or use `npm run issue -- 11 --codex`, which passes `--dangerously-bypass-hook-trust` for the hooks of this repository. In Codex, you can also run `/hooks` to trust the hooks.
 
-`.claude/hooks/guard.mjs` refuses an edit outside the area of an agent. For the orchestrator, the planner and the reviewer it also permits only a list of commands. Only the orchestrator commits and changes branches.
+`.agents/hooks/guard.mjs` refuses an edit outside the area of an agent. For the orchestrator, the planner and the reviewer it also permits only a list of commands. Only the orchestrator commits and changes branches. Each harness runs this same guard:
+
+- Claude Code: the `hooks` of each agent in `.claude/agents/` and of the `issue` skill.
+- Codex: `.codex/hooks.json` for `PreToolUse`. The main thread is the orchestrator when `AGENT_LOOP_AGENT=orchestrator`; a sub-agent uses its `agent_type`.
+- OpenCode: the plugin `.opencode/plugins/guard.js` for `execute.before`. It uses the agent of the session.
 
 The guard stops mistakes. It is not a sandbox: a build or a test that an agent runs can still write files. The orchestrator checks the changed files after each agent.
 
-With `/issue`, the guard stays on until the end of that session. Start a new session, or use `/clear`, for other work.
+With `/issue` in Claude Code, the guard stays on until the end of that session. Start a new session, or use `/clear`, for other work.
 
 ## Change the loop
 
-- The agents are in `.claude/agents/`.
-- The skills are in `.agents/skills/`, with a link in `.claude/skills/`. On Windows, set `git config core.symlinks true` before you clone.
-- The area of each agent is `AREAS` in the guard. Change the table above at the same time.
-- No agent edits `.claude/`.
+- The agents are in `.agents/agents/`. Run `npm run agents:sync` to write `.claude/agents/`, `.opencode/agents/` and `.codex/agents/`. Do not edit the files of a harness by hand; `npm run test:agents` fails when they are old.
+- The skills are in `.agents/skills/`, with a link in `.claude/skills/`. The `issue` skill of Claude Code is separate because it has its own hook. On Windows, set `git config core.symlinks true` before you clone.
+- The area of each agent is `AREAS` in `.agents/hooks/guard.mjs`. Change the table above at the same time.
+- The command of the issue is `.agents/scripts/issue.mjs`.
+- No agent edits `.agents/agents/`, `.claude/`, `.opencode/` or `.codex/`.
 
-Test the guard and the version check:
+Test the guard, the agent files, the issue command and the version check:
 
 ```bash
 npm run test:agents

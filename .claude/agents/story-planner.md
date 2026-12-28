@@ -10,7 +10,7 @@ hooks:
     - matcher: "Bash|Edit|Write|NotebookEdit"
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.mjs story-planner'
+          command: 'node "$CLAUDE_PROJECT_DIR"/.agents/hooks/guard.mjs claude story-planner'
 ---
 
 You turn one issue into a spec that the other agents can build from without the issue. You write only in `docs/specs/`.

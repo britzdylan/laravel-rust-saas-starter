@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { checkTool } from './guard.mjs';
 
 const guard = fileURLToPath(new URL('guard.mjs', import.meta.url));
 const root = '/project';
 
-function allows(agent, input) {
-    const run = spawnSync(process.execPath, [guard, agent], {
+function run(harness, agent, input, env = {}) {
+    const run = spawnSync(process.execPath, [guard, harness, ...(agent ? [agent] : [])], {
         input: typeof input === 'string' ? input : JSON.stringify(input),
-        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+        env: { ...process.env, CLAUDE_PROJECT_DIR: root, ...env },
         encoding: 'utf8',
     });
 
@@ -18,8 +19,17 @@ function allows(agent, input) {
     return run.status === 0;
 }
 
+function allows(agent, input) {
+    return run('claude', agent, input);
+}
+
+function allowsCodex(input, env = {}) {
+    return run('codex', null, { cwd: root, ...input }, env);
+}
+
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
 const edit = (path) => ({ tool_name: 'Edit', tool_input: { file_path: `${root}/${path}` } });
+const patch = (body) => ({ tool_name: 'apply_patch', tool_input: { command: `*** Begin Patch\n${body}\n*** End Patch` } });
 
 test('each agent edits only its own files', () => {
     const owners = {
@@ -34,6 +44,9 @@ test('each agent edits only its own files', () => {
         'e2e/auth.spec.ts': 'tester',
         'docs/specs/11-profile.md': 'story-planner',
         '.claude/settings.json': null,
+        '.agents/agents/backend.md': null,
+        '.opencode/agents/backend.md': null,
+        '.codex/agents/backend.toml': null,
         '.github/workflows/ci.yml': null,
     };
     const agents = ['orchestrator', 'story-planner', 'backend', 'frontend', 'translator', 'tester', 'reviewer'];
@@ -140,4 +153,75 @@ test('a hook of the main thread leaves the calls of sub-agents to their own guar
 test('the guard refuses when it cannot decide', () => {
     assert.equal(allows('unknown-agent', bash('ls')), false);
     assert.equal(allows('backend', 'not json'), false);
+});
+
+test('Codex uses the agent type of a sub-agent and the environment of the main thread', () => {
+    const main = { AGENT_LOOP_AGENT: 'orchestrator' };
+
+    assert.equal(allowsCodex(bash('git status'), main), true);
+    assert.equal(allowsCodex(bash('cargo fmt'), main), false);
+    assert.equal(allowsCodex(edit('src/app.rs'), main), false);
+    assert.equal(allowsCodex(patch('*** Update File: src/app.rs'), main), false);
+    assert.equal(allowsCodex(patch('*** Update File: docs/specs/11-profile.md'), main), false);
+
+    assert.equal(
+        allowsCodex({ ...patch('*** Update File: src/app.rs'), agent_id: 'a1', agent_type: 'backend' }, main),
+        true,
+    );
+    assert.equal(
+        allowsCodex({ ...patch('*** Add File: tests/a.rs'), agent_id: 'a1', agent_type: 'backend' }, main),
+        false,
+    );
+    assert.equal(
+        allowsCodex({ ...bash('git commit -am x'), agent_id: 'a1', agent_type: 'backend' }, main),
+        false,
+    );
+    assert.equal(
+        allowsCodex({ ...patch('*** Update File: src/app.rs'), agent_id: 'a1', agent_type: 'unknown' }, main),
+        false,
+    );
+});
+
+test('Codex ignores its hook outside the issue loop', () => {
+    assert.equal(allowsCodex(patch('*** Update File: src/app.rs')), true);
+    assert.equal(
+        allowsCodex({ ...patch('*** Update File: src/app.rs'), agent_id: 'a1', agent_type: 'explorer' }),
+        true,
+    );
+});
+
+test('Codex checks the destination of a moved file and refuses a patch without paths', () => {
+    const backend = { AGENT_LOOP_AGENT: 'orchestrator' };
+
+    assert.equal(
+        allowsCodex(
+            { ...patch('*** Update File: src/a.rs\n*** Move to: tests/a.rs'), agent_type: 'backend' },
+            backend,
+        ),
+        false,
+    );
+    assert.equal(
+        allowsCodex(
+            { ...patch('*** Update File: src/a.rs\n*** Move to: src/b.rs'), agent_type: 'backend' },
+            backend,
+        ),
+        true,
+    );
+    assert.equal(allowsCodex(patch('no path'), backend), false);
+});
+
+test('the OpenCode guard uses its tool names', () => {
+    assert.ok(checkTool('backend', 'shell', { command: 'git commit -am x' }, root));
+    assert.ok(checkTool('orchestrator', 'shell', { command: 'cargo fmt' }, root));
+    assert.equal(checkTool('orchestrator', 'shell', { command: 'git status' }, root), null);
+    assert.equal(checkTool('backend', 'edit', { path: 'src/app.rs' }, root), null);
+    assert.ok(checkTool('backend', 'write', { path: 'tests/a.rs' }, root));
+    assert.equal(
+        checkTool('story-planner', 'patch', { patchText: '*** Begin Patch\n*** Add File: docs/specs/1.md\n*** End Patch' }, root),
+        null,
+    );
+    assert.ok(
+        checkTool('story-planner', 'patch', { patchText: '*** Begin Patch\n*** Add File: src/app.rs\n*** End Patch' }, root),
+    );
+    assert.ok(checkTool('orchestrator', 'edit', { path: 'src/app.rs' }, root));
 });
