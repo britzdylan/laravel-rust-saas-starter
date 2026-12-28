@@ -17,7 +17,17 @@ const HEADER = /^([a-z][a-z0-9-]*)(?:\(([^()\r\n]+)\))?(!)?: (.+)$/;
 const BREAKING_FOOTER = /(^|\n)BREAKING[ -]CHANGE:/;
 const CHANGELOG_HEADING = /^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$/;
 
-const GROUP_ORDER = ['Added', 'Fixed', 'Performance', 'Changed', 'Documentation', 'Tests', 'Maintenance', 'Reverted', 'Other'];
+const GROUP_ORDER = [
+    'Added',
+    'Fixed',
+    'Performance',
+    'Changed',
+    'Documentation',
+    'Tests',
+    'Maintenance',
+    'Reverted',
+    'Other',
+];
 const GROUPS = {
     feat: 'Added',
     fix: 'Fixed',
@@ -186,15 +196,18 @@ export function lockPackageVersion(lock, name) {
 
 export function setLockPackageVersion(lock, name, version) {
     let changed = 0;
-    const blocks = lock.replace(/\r\n/g, '\n').split(/(?=^\[\[package\]\]\s*$)/m).map((block) => {
-        if (!new RegExp(`^name = "${escapeRegExp(name)}"\\s*$`, 'm').test(block)) {
-            return block;
-        }
-        return block.replace(/^version = "[^"]+"\s*$/m, () => {
-            changed++;
-            return `version = "${version}"`;
+    const blocks = lock
+        .replace(/\r\n/g, '\n')
+        .split(/(?=^\[\[package\]\]\s*$)/m)
+        .map((block) => {
+            if (!new RegExp(`^name = "${escapeRegExp(name)}"\\s*$`, 'm').test(block)) {
+                return block;
+            }
+            return block.replace(/^version = "[^"]+"\s*$/m, () => {
+                changed++;
+                return `version = "${version}"`;
+            });
         });
-    });
 
     if (changed !== 1) {
         throw new Error(`Cargo.lock must have one package named ${name}`);
@@ -408,7 +421,9 @@ function runCheck(options) {
         } else {
             const expected = bumpVersion(oldVersion, result.required);
             if (compareVersions(newVersion, expected) < 0) {
-                errors.push(`The commits need at least version ${expected} (${result.required}). Run \`npm run release\`.`);
+                errors.push(
+                    `The commits need at least version ${expected} (${result.required}). Run \`npm run release\`.`,
+                );
             }
         }
     }
@@ -419,7 +434,9 @@ function runCheck(options) {
         } else {
             const lockVersion = lockPackageVersion(lock, name);
             if (lockVersion !== newVersion) {
-                errors.push(`Cargo.lock has version ${lockVersion ?? 'none'}, but Cargo.toml has ${newVersion}. Run \`npm run release\`.`);
+                errors.push(
+                    `Cargo.lock has version ${lockVersion ?? 'none'}, but Cargo.toml has ${newVersion}. Run \`npm run release\`.`,
+                );
             }
         }
     }

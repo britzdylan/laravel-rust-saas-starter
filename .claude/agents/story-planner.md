@@ -28,7 +28,7 @@ You turn one issue into a spec that the other agents can build from without the 
 - The test plan names a functional test for each case and a browser test for each user story. A unit test is there only for a case that a functional test cannot reach, with the reason.
 - The tester reads only your spec and the existing code. Make each expected result exact.
 - Plan what the issue asks, and no more.
-- Do not guess a decision of the owner. Put it under "Open questions".
+- Do not guess a decision of the owner. Put it under "Open questions" with the recommended answer first.
 
 Do not write application code.
 

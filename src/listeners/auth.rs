@@ -1,4 +1,4 @@
-use laravel::auth::events::{EmailVerified, PasswordReset};
+use laravel::auth::events::{EmailVerified, PasswordReset, PasswordUpdated};
 use laravel::event::{Event, listener};
 use laravel::mail;
 use laravel::prelude::*;
@@ -23,11 +23,20 @@ pub async fn send_welcome_email(event: Event<EmailVerified<User>>) -> laravel::R
 
 #[listener]
 pub async fn send_password_changed_email(event: Event<PasswordReset<User>>) -> laravel::Result<()> {
+    queue_password_changed(&event.user).await
+}
+
+#[listener]
+pub async fn send_password_changed_email_on_update(event: Event<PasswordUpdated<User>>) -> laravel::Result<()> {
+    queue_password_changed(&event.user).await
+}
+
+async fn queue_password_changed(user: &User) -> laravel::Result<()> {
     let changed = PasswordChanged {
-        first_name: event.user.first_name.clone(),
+        first_name: user.first_name.clone(),
     };
 
-    mail::to(&event.user).queue(changed).await?;
+    mail::to(user).queue(changed).await?;
 
     Ok(())
 }

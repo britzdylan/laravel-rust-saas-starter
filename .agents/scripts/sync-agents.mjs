@@ -102,18 +102,17 @@ function codexAgent(agent) {
 }
 
 export function buildAgents() {
-    const files = [
-        ...readdirSync(source)
-            .filter((name) => name.endsWith('.md'))
-            .map((name) => {
-                const { data, body } = parseFrontmatter(readFileSync(join(source, name), 'utf8'));
-                if (!data.name || !data.description || !data.tools) {
-                    throw new Error(`${name} needs name, description and tools`);
-                }
-                data.body = body;
-                return data;
-            }),
-    ].sort((a, b) => a.name.localeCompare(b.name));
+    const files = readdirSync(source)
+        .filter((name) => name.endsWith('.md'))
+        .map((name) => {
+            const { data, body } = parseFrontmatter(readFileSync(join(source, name), 'utf8'));
+            if (!data.name || !data.description || !data.tools) {
+                throw new Error(`${name} needs name, description and tools`);
+            }
+            data.body = body;
+            return data;
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
 
     const outputs = new Map();
     for (const agent of files) {

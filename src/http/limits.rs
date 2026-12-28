@@ -44,6 +44,10 @@ pub fn password_resets() -> Throttle {
     per_minute(6, "password-resets")
 }
 
+pub fn password_changes() -> Throttle {
+    per_minute(6, "password-change")
+}
+
 pub fn verification_resends() -> Throttle {
     per_minute(6, "verification-resend")
 }

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use app::http::codes;
+use app::http::handlers::passwords;
 use app::lang::{PAGE_TEXTS, date, money, number};
 use app::mail::{PasswordChanged, ResetYourPassword, VerifyYourEmail, Welcome};
 use app::models::User;
@@ -28,6 +29,7 @@ const FORM_MESSAGES: &[&str] = &[
     "The :attribute field must contain at least one uppercase and one lowercase letter.",
     "The :attribute field must contain at least one number.",
     "The :attribute field is required.",
+    "The password is incorrect.",
     "This password reset token is invalid.",
     "The :attribute field must be a string.",
     "The :attribute has already been taken.",
@@ -54,6 +56,7 @@ const THROTTLED: &str = "Too many login attempts. Please try again in :seconds s
 /// The names of the fields of the forms.
 const FIELDS: &[&str] = &[
     "email",
+    "current password",
     "first name",
     "last name",
     "password",
@@ -268,6 +271,73 @@ async fn sign_in_and_reset_errors_use_the_language(app: Application) -> laravel:
 }
 
 #[laravel::test(app = with_german)]
+async fn the_password_page_and_its_errors_use_the_language(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let user = User::factory()
+        .state(|user, _| user.locale("de").password("Secret123"))
+        .create()
+        .await?;
+
+    app.get("/settings/password")
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_inertia()
+        .component("settings/Password")
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Password",
+                "Current password",
+                "New password",
+                "Confirm password",
+                "Change password",
+                "Your other sessions will be signed out.",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    let session = app
+        .post("/login")
+        .header("accept-language", "en")
+        .form([("email", user.email.as_str()), ("password", "Secret123")])
+        .await;
+    session.assert_redirect();
+
+    let wrong = app
+        .post("/settings/password")
+        .with_cookies_from(&session)
+        .from("/settings/password")
+        .header("accept-language", "en")
+        .form([
+            ("current_password", "Wrong12345"),
+            ("password", "Changed456"),
+            ("password_confirmation", "Changed456"),
+        ])
+        .await;
+    wrong
+        .assert_invalid(&["current_password"])
+        .assert_invalid_messages(&[("current_password", "[de] The password is incorrect.")]);
+
+    app.post("/settings/password")
+        .with_cookies_from(&wrong)
+        .from("/settings/password")
+        .header("accept-language", "en")
+        .form([
+            ("current_password", "Secret123"),
+            ("password", "Changed456"),
+            ("password_confirmation", "Changed456"),
+        ])
+        .await
+        .assert_redirect_to_route(passwords::edit, ())
+        .assert_session_has("status", "[de] Your password has been changed.");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
 async fn the_browser_language_is_used_when_the_application_has_it(app: Application) {
     for (header, locale) in [
         ("fr, de;q=0.5", "de"),
@@ -419,6 +489,25 @@ async fn each_email_shows_only_the_readers_language(app: Application) -> laravel
         .await
         .assert_session_has("status", "[de] Your email is verified.");
 
+    let session = app
+        .post("/login")
+        .header("accept-language", "en")
+        .form([("email", user.email.as_str()), ("password", "NewSecret123")])
+        .await;
+    session.assert_redirect();
+
+    app.post("/settings/password")
+        .with_cookies_from(&session)
+        .from("/settings/password")
+        .header("accept-language", "en")
+        .form([
+            ("current_password", "NewSecret123"),
+            ("password", "AnotherSecret123"),
+            ("password_confirmation", "AnotherSecret123"),
+        ])
+        .await
+        .assert_redirect();
+
     let name = laravel::config().app.name.clone();
     let check = |subject: &str, html: Option<&str>| {
         assert!(subject.starts_with("[de] "), "{subject}");
@@ -428,6 +517,9 @@ async fn each_email_shows_only_the_readers_language(app: Application) -> laravel
     let sent = &mail.queued::<ResetYourPassword>()[0];
     check(sent.subject(), sent.html());
     let sent = &mail.queued::<PasswordChanged>()[0];
+    check(sent.subject(), sent.html());
+    assert_eq!(mail.queued::<PasswordChanged>().len(), 2);
+    let sent = &mail.queued::<PasswordChanged>()[1];
     check(sent.subject(), sent.html());
     let sent = &mail.queued::<VerifyYourEmail>()[0];
     check(sent.subject(), sent.html());

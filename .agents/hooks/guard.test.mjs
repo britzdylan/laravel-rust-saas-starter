@@ -29,7 +29,10 @@ function allowsCodex(input, env = {}) {
 
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
 const edit = (path) => ({ tool_name: 'Edit', tool_input: { file_path: `${root}/${path}` } });
-const patch = (body) => ({ tool_name: 'apply_patch', tool_input: { command: `*** Begin Patch\n${body}\n*** End Patch` } });
+const patch = (body) => ({
+    tool_name: 'apply_patch',
+    tool_input: { command: `*** Begin Patch\n${body}\n*** End Patch` },
+});
 
 test('each agent edits only its own files', () => {
     const owners = {
@@ -176,10 +179,7 @@ test('Codex uses the agent type of a sub-agent and the environment of the main t
         allowsCodex({ ...patch('*** Add File: tests/a.rs'), agent_id: 'a1', agent_type: 'backend' }, main),
         false,
     );
-    assert.equal(
-        allowsCodex({ ...bash('git commit -am x'), agent_id: 'a1', agent_type: 'backend' }, main),
-        false,
-    );
+    assert.equal(allowsCodex({ ...bash('git commit -am x'), agent_id: 'a1', agent_type: 'backend' }, main), false);
     assert.equal(
         allowsCodex({ ...patch('*** Update File: src/app.rs'), agent_id: 'a1', agent_type: 'unknown' }, main),
         false,
@@ -198,17 +198,11 @@ test('Codex checks the destination of a moved file and refuses a patch without p
     const backend = { AGENT_LOOP_AGENT: 'orchestrator' };
 
     assert.equal(
-        allowsCodex(
-            { ...patch('*** Update File: src/a.rs\n*** Move to: tests/a.rs'), agent_type: 'backend' },
-            backend,
-        ),
+        allowsCodex({ ...patch('*** Update File: src/a.rs\n*** Move to: tests/a.rs'), agent_type: 'backend' }, backend),
         false,
     );
     assert.equal(
-        allowsCodex(
-            { ...patch('*** Update File: src/a.rs\n*** Move to: src/b.rs'), agent_type: 'backend' },
-            backend,
-        ),
+        allowsCodex({ ...patch('*** Update File: src/a.rs\n*** Move to: src/b.rs'), agent_type: 'backend' }, backend),
         true,
     );
     assert.equal(allowsCodex(patch('no path'), backend), false);
@@ -221,11 +215,21 @@ test('the OpenCode guard uses its tool names', () => {
     assert.equal(checkTool('backend', 'edit', { path: 'src/app.rs' }, root), null);
     assert.ok(checkTool('backend', 'write', { path: 'tests/a.rs' }, root));
     assert.equal(
-        checkTool('story-planner', 'patch', { patchText: '*** Begin Patch\n*** Add File: docs/specs/1.md\n*** End Patch' }, root),
+        checkTool(
+            'story-planner',
+            'patch',
+            { patchText: '*** Begin Patch\n*** Add File: docs/specs/1.md\n*** End Patch' },
+            root,
+        ),
         null,
     );
     assert.ok(
-        checkTool('story-planner', 'patch', { patchText: '*** Begin Patch\n*** Add File: src/app.rs\n*** End Patch' }, root),
+        checkTool(
+            'story-planner',
+            'patch',
+            { patchText: '*** Begin Patch\n*** Add File: src/app.rs\n*** End Patch' },
+            root,
+        ),
     );
     assert.ok(checkTool('orchestrator', 'edit', { path: 'src/app.rs' }, root));
 });

@@ -44,4 +44,4 @@ The parts that two agents must agree on.
 
 ## Open questions
 
-Questions for the owner, or "None".
+Each question with its recommended answer, or "None".

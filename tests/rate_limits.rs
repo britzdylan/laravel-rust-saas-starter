@@ -318,3 +318,86 @@ async fn each_signed_in_user_has_a_limit(app: Application) -> laravel::Result<()
 
     Ok(())
 }
+
+#[laravel::test]
+async fn password_changes_are_limited_for_each_user(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory()
+        .state(|user, _| user.password("Secret123"))
+        .create()
+        .await?;
+    let other = User::factory()
+        .state(|user, _| user.password("Secret123"))
+        .create()
+        .await?;
+
+    let session = app
+        .post("/login")
+        .form([("email", user.email.as_str()), ("password", "Secret123")])
+        .await;
+    session.assert_redirect();
+
+    for _ in 0..6 {
+        app.post("/settings/password")
+            .with_cookies_from(&session)
+            .from("/settings/password")
+            .form([
+                ("current_password", "Wrong12345"),
+                ("password", "Changed456"),
+                ("password_confirmation", "Changed456"),
+            ])
+            .await
+            .assert_redirect();
+    }
+
+    let refused = app
+        .post("/settings/password")
+        .with_cookies_from(&session)
+        .from("/settings/password")
+        .form([
+            ("current_password", "Secret123"),
+            ("password", "Changed456"),
+            ("password_confirmation", "Changed456"),
+        ])
+        .await;
+    refused.assert_status(429);
+    assert!(refused.header("retry-after").is_some());
+
+    mail.assert_nothing_sent();
+    app.post("/login")
+        .form([("email", user.email.as_str()), ("password", "Secret123")])
+        .await
+        .assert_redirect()
+        .assert_authenticated_as(&user);
+
+    let other_session = app
+        .post("/login")
+        .form([("email", other.email.as_str()), ("password", "Secret123")])
+        .await;
+    app.post("/settings/password")
+        .with_cookies_from(&other_session)
+        .from("/settings/password")
+        .form([
+            ("current_password", "Secret123"),
+            ("password", "Changed456"),
+            ("password_confirmation", "Changed456"),
+        ])
+        .await
+        .assert_redirect()
+        .assert_session_has("status", "Your password has been changed.");
+
+    app.travel(1.minute());
+    app.post("/settings/password")
+        .with_cookies_from(&session)
+        .from("/settings/password")
+        .form([
+            ("current_password", "Secret123"),
+            ("password", "Changed456"),
+            ("password_confirmation", "Changed456"),
+        ])
+        .await
+        .assert_redirect_to("/settings/password")
+        .assert_session_has("status", "Your password has been changed.");
+
+    Ok(())
+}

@@ -20,6 +20,7 @@ pub const PAGE_TEXTS: &[&str] = &[
     "At least 8 characters, with upper and lowercase letters and a number.",
     "Back to log in",
     "Cancel",
+    "Change password",
     "Check your inbox",
     "Choose a new password",
     "Choose the theme for this browser.",
@@ -28,6 +29,7 @@ pub const PAGE_TEXTS: &[&str] = &[
     "Confirm password",
     "Create account",
     "Create an account",
+    "Current password",
     "Dark",
     "Dashboard",
     "Deploy now",
@@ -88,6 +90,7 @@ pub const PAGE_TEXTS: &[&str] = &[
     "Welcome back. Enter your email and password.",
     "With so many options available to you, we suggest you start with the following:",
     "You'll be signed out on every device.",
+    "Your other sessions will be signed out.",
     "You're signed in as :email.",
 ];
 
