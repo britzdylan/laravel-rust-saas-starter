@@ -1,19 +1,12 @@
 //! Every rate limit of the application. A web route and the API route for one action use the same
 //! limit, so they share one count.
 
-use std::net::IpAddr;
-
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
-/// The failed sign-ins for one email address from one IP address. A sign-in clears the count.
+/// The failed sign-ins for one email address from one client network. A sign-in clears the count.
 pub const SIGN_IN_ATTEMPTS: Limit = Limit::per_minute(5);
-
-/// The key of that count. `Auth::attempt(..).throttle(..)` on the web route makes the same one.
-pub fn sign_in_key(email: &str, ip: IpAddr) -> String {
-    format!("login:{}|{ip}", email.trim().ascii().to_lowercase())
-}
 
 /// Count an email that `address` asks for: 3 at once, then 1 each 15 minutes, from any client.
 pub async fn email_to(address: &str) -> laravel::Result<()> {

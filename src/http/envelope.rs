@@ -124,12 +124,16 @@ fn error_code(error: &laravel::Error, status: StatusCode) -> Code {
         return code;
     }
 
-    if error.is::<InvalidInput>() {
-        return codes::E_VALIDATION_ERROR;
-    }
-
     if error.is::<TokenMismatch>() {
         return codes::E_TOKEN_MISMATCH;
+    }
+
+    if status.as_u16() == 429 {
+        return codes::E_TOO_MANY_REQUESTS;
+    }
+
+    if error.is::<InvalidInput>() {
+        return codes::E_VALIDATION_ERROR;
     }
 
     match status.as_u16() {
