@@ -2,6 +2,16 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.4.0] - 2026-12-28
+
+### Added
+
+- let a signed-in user change the password (ebf6f36)
+
+### Maintenance
+
+- upgrade laravel-rust to 0.7.0 (74606bb)
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

@@ -16,7 +16,10 @@ export default function SettingsLayout({ title, description, children }: Props) 
     const { url } = usePage();
     const { t } = useTranslation();
     // Each settings page adds one entry.
-    const pages = [{ href: '/settings/appearance', label: t('Appearance') }];
+    const pages = [
+        { href: '/settings/appearance', label: t('Appearance') },
+        { href: '/settings/password', label: t('Password') },
+    ];
 
     return (
         <AppLayout title={t('Settings')}>

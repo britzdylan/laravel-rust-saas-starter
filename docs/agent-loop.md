@@ -24,7 +24,7 @@ Claude Code asks for permission as usual. To accept file edits without a questio
 
 | Agent | Work | Edits | Skills |
 | --- | --- | --- | --- |
-| `orchestrator` | Manages the loop, reviews the spec, asks you, commits, runs the release, opens the pull request | nothing | `checking-framework-version` |
+| `orchestrator` | Manages the loop, reviews the spec, uses recommended answers, commits, runs the release, opens the pull request | nothing | `checking-framework-version` |
 | `story-planner` | Writes the spec from the issue | `docs/specs/` | `writing-laravel-rust-apps`, `checking-for-packages` |
 | `backend` | Rust, database, mail views, configuration, framework upgrades | `src/`, `database/`, `resources/views/`, `packages/`, project files | framework, database, validation, auth, queues |
 | `frontend` | React and TypeScript | `resources/js/`, `resources/css/`, `public/`, npm and Vite files | `inertia-frontend` |
@@ -36,7 +36,7 @@ Claude Code asks for permission as usual. To accept file edits without a questio
 
 1. Make a branch from `master`.
 2. Check the framework version. Upgrade first, in its own commit, when each package supports the new release.
-3. `story-planner` writes `docs/specs/<number>-<name>.md`. The orchestrator reviews it and asks you the open questions.
+3. `story-planner` writes `docs/specs/<number>-<name>.md`. The orchestrator reviews it and uses the recommended answers to the open questions.
 4. `backend`, then `frontend`. An agent without tasks does not run.
 5. `translator`.
 6. `tester`. A failure goes back to the agent that owns the code.

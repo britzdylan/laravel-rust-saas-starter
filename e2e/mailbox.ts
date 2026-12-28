@@ -25,3 +25,13 @@ export async function emailTo(request: APIRequestContext, address: string, subje
 
     return ((await message.json()) as { HTML: string }).HTML;
 }
+
+/** How many emails with this subject Mailpit has for the address. */
+export async function emailCountTo(request: APIRequestContext, address: string, subject: string): Promise<number> {
+    const search = await request.get(`${MAILPIT}/search`, {
+        params: { query: `to:"${address}" subject:"${subject}"` },
+    });
+    const { messages } = (await search.json()) as { messages: unknown[] };
+
+    return messages.length;
+}

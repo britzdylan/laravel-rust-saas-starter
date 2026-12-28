@@ -5,13 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-    bumpVersion,
-    checkChangelog,
-    compareVersions,
-    parseCommitMessage,
-    validateCommits,
-} from './release.mjs';
+import { bumpVersion, checkChangelog, compareVersions, parseCommitMessage, validateCommits } from './release.mjs';
 
 const script = fileURLToPath(new URL('release.mjs', import.meta.url));
 
@@ -106,9 +100,18 @@ test('the release check rejects commits that are not conventional and a low bump
         assert.notEqual(invalid.status, 0);
         assert.match(invalid.stderr, /use a conventional commit message/);
 
-        writeFileSync(join(repo, 'Cargo.toml'), readFileSync(join(repo, 'Cargo.toml'), 'utf8').replace('0.1.0', '0.1.1'));
-        writeFileSync(join(repo, 'Cargo.lock'), readFileSync(join(repo, 'Cargo.lock'), 'utf8').replace('0.1.0', '0.1.1'));
-        writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n\n## [0.1.1] - 2026-12-28\n\n### Added\n\n- the widget\n');
+        writeFileSync(
+            join(repo, 'Cargo.toml'),
+            readFileSync(join(repo, 'Cargo.toml'), 'utf8').replace('0.1.0', '0.1.1'),
+        );
+        writeFileSync(
+            join(repo, 'Cargo.lock'),
+            readFileSync(join(repo, 'Cargo.lock'), 'utf8').replace('0.1.0', '0.1.1'),
+        );
+        writeFileSync(
+            join(repo, 'CHANGELOG.md'),
+            '# Changelog\n\n## [0.1.1] - 2026-12-28\n\n### Added\n\n- the widget\n',
+        );
         git(['commit', '--amend', '-m', 'feat: update widget'], repo);
 
         const low = run(['--check', '--base', base], repo);

@@ -6,6 +6,8 @@ const url = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
     testDir: 'e2e',
+    // All tests come from one address, and the rate limits count by it.
+    workers: 1,
     forbidOnly: Boolean(process.env.CI),
     use: { ...devices['Desktop Chrome'], baseURL: url, locale: 'en-US', screenshot: 'only-on-failure' },
     webServer: {

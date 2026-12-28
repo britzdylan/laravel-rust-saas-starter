@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-playground"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.99"
 publish = false
@@ -18,7 +18,7 @@ icu_datetime = "2"
 icu_decimal = "2"
 icu_locale_core = "2"
 idna = "1"
-laravel-rust = { version = "0.5", features = ["database-postgres", "redis", "sqs", "opentelemetry"] }
+laravel-rust = { version = "0.7", features = ["database-postgres", "redis", "sqs", "opentelemetry"] }
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "tokio1", "tokio1-rustls-tls"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
