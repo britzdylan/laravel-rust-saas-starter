@@ -15,8 +15,9 @@
         "check": "vp check",
         "check:fix": "vp check --fix",
         "test:e2e": "vp build && cargo build && playwright test",
-        "test:agents": "node --test .claude/hooks/guard.test.mjs .agents/skills/checking-framework-version/scripts/check.test.mjs",
-        "issue": "claude --agent orchestrator"
+        "test:agents": "node --test .agents/hooks/guard.test.mjs .agents/scripts/sync-agents.test.mjs .agents/scripts/issue.test.mjs .agents/skills/checking-framework-version/scripts/check.test.mjs",
+        "agents:sync": "node .agents/scripts/sync-agents.mjs",
+        "issue": "node .agents/scripts/issue.mjs"
     },
     "dependencies": {
         "@base-ui/react": "^1.10.0",

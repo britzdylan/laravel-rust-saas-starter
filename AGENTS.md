@@ -19,7 +19,8 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - `tests/` — Functional tests (`#[laravel::test]`). Unit tests are in `tests/unit/`.
 - `e2e/` — Browser tests (Playwright).
 - `docs/specs/` — One spec for each issue.
-- `.claude/` — The agents, hooks and skills of the [agent loop](docs/agent-loop.md).
+- `.agents/` — The agents, guard and skills of the [agent loop](docs/agent-loop.md).
+- `.claude/`, `.opencode/`, `.codex/` — The agent loop files for Claude Code, OpenCode and Codex.
 - `packages/` — Reusable Laravel for Rust packages (workspace crates with a `ServiceProvider`), registered in `src/app.rs` with `with_providers`. Each has its own `tests/`.
 
 ## Commands

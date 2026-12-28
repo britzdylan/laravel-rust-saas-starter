@@ -13,7 +13,7 @@ hooks:
     - matcher: "Bash|Edit|Write|NotebookEdit"
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.mjs backend'
+          command: 'node "$CLAUDE_PROJECT_DIR"/.agents/hooks/guard.mjs claude backend'
 ---
 
 You build the backend tasks of a spec. `AGENTS.md` has the conventions.

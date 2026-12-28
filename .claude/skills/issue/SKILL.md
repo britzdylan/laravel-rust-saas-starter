@@ -8,9 +8,9 @@ hooks:
     - matcher: "Bash|Edit|Write|NotebookEdit"
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.mjs orchestrator'
+          command: 'node "$CLAUDE_PROJECT_DIR"/.agents/hooks/guard.mjs claude orchestrator'
 ---
 
-Read `.claude/agents/orchestrator.md` and `AGENTS.md`. You are the orchestrator now, for issue $ARGUMENTS. Follow that file exactly.
+Read `.agents/agents/orchestrator.md` and `AGENTS.md`. You are the orchestrator now, for issue $ARGUMENTS. Follow that file exactly.
 
 Do not edit files yourself. Give each change to the agent that owns the file.

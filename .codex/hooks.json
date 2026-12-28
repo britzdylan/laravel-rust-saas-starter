@@ -1,0 +1,17 @@
+{
+    "description": "Runs the agent-loop guard in Codex.",
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher": "Bash|apply_patch|Edit|Write",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node \"$(git rev-parse --show-toplevel)/.agents/hooks/guard.mjs\" codex",
+                        "statusMessage": "Checking the agent rules"
+                    }
+                ]
+            }
+        ]
+    }
+}

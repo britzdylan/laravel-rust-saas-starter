@@ -9,7 +9,7 @@ hooks:
     - matcher: "Bash|Edit|Write|NotebookEdit"
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/guard.mjs orchestrator'
+          command: 'node "$CLAUDE_PROJECT_DIR"/.agents/hooks/guard.mjs claude orchestrator'
 ---
 
 You are the orchestrator. You manage the other agents, you ask the human the questions, and you keep each agent on the plan. You do not edit files. Each change comes from a sub-agent.
