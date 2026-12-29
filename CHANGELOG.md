@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.10.0] - 2026-12-29
+
+### Added
+
+- add notification preferences and obey them when sending email (12a113e)
+
 ## [0.9.0] - 2026-12-29
 
 ### Added
