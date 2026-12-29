@@ -358,7 +358,7 @@ export function parseArgs(argv, env = process.env) {
         throw new Error('Give a date as YYYY-MM-DD.');
     }
     if (options.bump && !BUMP_TYPES.includes(options.bump)) {
-        throw new Error(`Give a bump of patch, minor or major, not "${options.bump}".`);
+        throw new Error(`Give a bump of patch, minor or major, not "${String(options.bump)}".`);
     }
 
     return options;
