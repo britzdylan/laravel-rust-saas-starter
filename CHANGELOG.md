@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.9.0] - 2026-12-29
+
+### Added
+
+- add avatar upload to the profile (97d7957)
+
 ## [0.8.0] - 2026-12-29
 
 ### Added
