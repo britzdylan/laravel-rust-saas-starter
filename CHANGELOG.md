@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.6.0] - 2026-12-29
+
+### Added
+
+- let a user delete the account (b5aded5)
+
 ## [0.5.0] - 2026-12-29
 
 ### Added
