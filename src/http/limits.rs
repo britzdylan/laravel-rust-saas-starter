@@ -48,6 +48,10 @@ pub fn password_changes() -> Throttle {
     per_minute(6, "password-change")
 }
 
+pub fn account_deletions() -> Throttle {
+    per_minute(6, "account-deletion")
+}
+
 pub fn verification_resends() -> Throttle {
     per_minute(6, "verification-resend")
 }

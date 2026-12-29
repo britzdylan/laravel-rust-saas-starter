@@ -50,3 +50,9 @@ impl ResetYourPassword {
 pub struct PasswordChanged {
     pub first_name: String,
 }
+
+#[derive(Mailable)]
+#[mail(subject = "Your account has been deleted")]
+pub struct AccountDeleted {
+    pub first_name: String,
+}

@@ -5,6 +5,7 @@ use laravel::session::StartSession;
 use laravel::validation::PasswordRule;
 use laravel::{Application, inertia, model};
 
+use crate::actions::account_deletion::ClosureSteps;
 use crate::config::services::Proxies;
 use crate::http::envelope;
 use crate::http::middleware::{HandleInertiaRequests, add_log_context, localize};
@@ -19,6 +20,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_schema(laravel::db::schema!("database/schema"))
         .with_services(|app| {
             app.instance(PasswordRule::min(8).max(255).letters().mixed_case().numbers());
+            app.instance(ClosureSteps::default());
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

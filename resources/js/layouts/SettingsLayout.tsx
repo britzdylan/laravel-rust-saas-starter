@@ -20,6 +20,7 @@ export default function SettingsLayout({ title, description, children }: Props) 
         { href: '/settings/appearance', label: t('Appearance') },
         { href: '/settings/profile', label: t('Profile') },
         { href: '/settings/password', label: t('Password') },
+        { href: '/settings/delete-account', label: t('Delete account') },
     ];
 
     return (
