@@ -2,8 +2,8 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    appearance, dashboard, email_verifications, password_reset_links, password_resets, passwords, registrations,
-    sessions, welcome,
+    appearance, dashboard, email_verifications, password_reset_links, password_resets, passwords, profiles,
+    registrations, sessions, welcome,
 };
 use crate::http::limits;
 
@@ -51,6 +51,8 @@ pub fn routes(route: &mut Router) {
                 route.get("/dashboard", dashboard::show);
                 route.redirect("/settings", "/settings/appearance");
                 route.get("/settings/appearance", appearance::show);
+                route.get("/settings/profile", profiles::edit);
+                route.post("/settings/profile", profiles::update);
                 route.get("/settings/password", passwords::edit);
                 route
                     .post("/settings/password", passwords::update)

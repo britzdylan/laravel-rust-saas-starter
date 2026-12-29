@@ -7,6 +7,7 @@ use icu_decimal::input::Decimal;
 use icu_locale_core::Locale as IcuLocale;
 use laravel::lang;
 use laravel::time::{Timestamp, tz};
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::http::codes;
@@ -46,6 +47,7 @@ pub const PAGE_TEXTS: &[&str] = &[
     "Go to next page",
     "Go to previous page",
     "Hello, :name",
+    "Language",
     "Last name",
     "Let's get started",
     "Light",
@@ -64,12 +66,14 @@ pub const PAGE_TEXTS: &[&str] = &[
     "Pagination",
     "Password",
     "Previous",
+    "Profile",
     "Read the :link",
     "Remember me",
     "Request a new link",
     "Resend verification email",
     "Reset links work once and expire after an hour. Request a new one to continue.",
     "Reset password",
+    "Save",
     "Send reset link",
     "Server Error",
     "Service Unavailable",
@@ -84,6 +88,7 @@ pub const PAGE_TEXTS: &[&str] = &[
     "Toggle Sidebar",
     "Too Many Requests",
     "Try again",
+    "Update your name and language.",
     "We could not load this.",
     "We sent a verification link to :email. Open it to finish setting up your account.",
     "We'll email you a link to verify your address.",
@@ -111,6 +116,58 @@ pub fn code_texts() -> Map<String, Value> {
         .iter()
         .map(|code| (code.name().to_owned(), Value::from(lang::get!(code.text()))))
         .collect()
+}
+
+/// A language that a person can choose, with its own name in that language.
+#[derive(Serialize)]
+pub struct Language {
+    pub code: String,
+    pub name: String,
+}
+
+/// The languages that a person can choose: the default one, then one for each file in `lang/`.
+pub fn languages() -> Vec<Language> {
+    let app = &laravel::config().app;
+    let mut codes = vec![app.locale.clone()];
+
+    if let Ok(entries) = std::fs::read_dir(app.base_path.join("lang")) {
+        let mut files: Vec<String> = entries
+            .flatten()
+            .filter_map(|entry| {
+                let path = entry.path();
+                let name = entry.file_name().into_string().ok()?;
+
+                if !path.is_file() || path.extension()? != "json" || name.starts_with('.') {
+                    return None;
+                }
+
+                path.file_stem()?.to_str().map(str::to_owned)
+            })
+            .collect();
+        files.sort();
+
+        for code in files {
+            if !codes.contains(&code) {
+                codes.push(code);
+            }
+        }
+    }
+
+    codes
+        .into_iter()
+        .map(|code| Language {
+            name: language_name(&code),
+            code,
+        })
+        .collect()
+}
+
+fn language_name(code: &str) -> String {
+    match code {
+        "en" => "English".to_owned(),
+        "de" => "Deutsch".to_owned(),
+        _ => code.to_owned(),
+    }
 }
 
 /// Whether the application has the language: the default one, or one with a file in `lang/`.

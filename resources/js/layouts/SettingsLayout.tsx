@@ -18,6 +18,7 @@ export default function SettingsLayout({ title, description, children }: Props) 
     // Each settings page adds one entry.
     const pages = [
         { href: '/settings/appearance', label: t('Appearance') },
+        { href: '/settings/profile', label: t('Profile') },
         { href: '/settings/password', label: t('Password') },
     ];
 

@@ -31,6 +31,11 @@ async fn each_page_title_ends_with_the_application_name(app: Application) -> lar
         .await
         .assert_head()
         .title("Appearance · Acme");
+    app.get("/settings/profile")
+        .acting_as(&user)
+        .await
+        .assert_head()
+        .title("Profile · Acme");
     app.get("/settings/password")
         .acting_as(&user)
         .await
