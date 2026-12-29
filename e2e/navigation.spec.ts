@@ -36,6 +36,7 @@ test('US2.10 a visitor who is not signed in gets the sign-in page', async ({ pag
         '/settings/profile',
         '/settings/email',
         '/settings/password',
+        '/settings/notifications',
         '/settings/delete-account',
     ]) {
         await page.goto(path);

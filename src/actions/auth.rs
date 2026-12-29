@@ -9,6 +9,7 @@ use crate::http::handlers::registrations::Registration;
 use crate::http::limits;
 use crate::mail::{ResetYourPassword, VerifyYourEmail, email_signed_url, email_url};
 use crate::models::User;
+use crate::notifications::{NotificationKind, queue_if_allowed};
 
 pub async fn register(
     auth: &Auth<User>,
@@ -52,7 +53,10 @@ pub async fn send_verification_link(verification: &EmailVerification<User>, user
 async fn queue_verification_link(verification: &EmailVerification<User>, user: &User) -> laravel::Result<()> {
     let url = email_signed_url(&verification.url(user)?)?;
 
-    mail::to(user).queue(VerifyYourEmail::new(url)).await
+    queue_if_allowed(user, NotificationKind::Always, async || {
+        mail::to(user).queue(VerifyYourEmail::new(url)).await
+    })
+    .await
 }
 
 pub async fn send_reset_link(passwords: &Passwords<User>, email: &str) -> laravel::Result<()> {
@@ -63,7 +67,10 @@ pub async fn send_reset_link(passwords: &Passwords<User>, email: &str) -> larave
         .send_reset_link_with(email, async |user, token| {
             let url = email_url(&route!(password_resets::create, token = &token, email = email)?)?;
 
-            mail::to(&user).queue(ResetYourPassword::new(url, token)).await
+            queue_if_allowed(&user, NotificationKind::Always, async || {
+                mail::to(&user).queue(ResetYourPassword::new(url, token)).await
+            })
+            .await
         })
         .await
 }

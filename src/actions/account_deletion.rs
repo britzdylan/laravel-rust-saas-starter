@@ -8,6 +8,7 @@ use laravel::prelude::*;
 
 use crate::mail::AccountDeleted;
 use crate::models::User;
+use crate::notifications::{NotificationKind, queue_if_allowed};
 
 #[derive(Clone)]
 pub struct ClosureContext {
@@ -92,7 +93,10 @@ pub async fn delete(user: User, steps: Inject<ClosureSteps>) -> laravel::Result<
             first_name: user.first_name.clone(),
         };
 
-        mail::to(address).queue(deleted).await?;
+        queue_if_allowed(&user, NotificationKind::Always, async || {
+            mail::to(address).queue(deleted).await
+        })
+        .await?;
         user.delete().await?;
 
         Ok(())

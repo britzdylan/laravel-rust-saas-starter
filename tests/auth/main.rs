@@ -2,6 +2,7 @@ mod account_deletions;
 mod avatars;
 mod email_changes;
 mod email_verifications;
+mod notification_preferences;
 mod password_changes;
 mod password_resets;
 mod profile_updates;

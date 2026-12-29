@@ -1,4 +1,4 @@
 {% extends "laravel::mail.message" %}
 {% import "laravel::mail.components" as mail %}
 
-{% block footer %}{% call mail.footer() %}&copy; {{ app_name }}. {{ __("All rights reserved.") }}{% endcall %}{% endblock %}
+{% block footer %}{% call mail.footer() %}&copy; {{ app_name }}. {{ __("All rights reserved.") }} <a href="{{ app_url | trim("/") }}/settings/notifications">{{ __("Manage email preferences") }}</a>{% endcall %}{% endblock %}

@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use app::actions::account_deletion::{ClosureStep, ClosureSteps};
 use app::http::codes;
-use app::http::handlers::{account_deletions, email_changes, passwords, profiles};
+use app::http::handlers::{account_deletions, email_changes, notification_preferences, passwords, profiles};
 use app::lang::{PAGE_TEXTS, date, money, number};
 use app::mail::{
     AccountDeleted, ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, VerifyYourEmail,
@@ -79,8 +79,11 @@ const FIELDS: &[&str] = &[
     "first name",
     "language",
     "last name",
+    "marketing",
+    "onboarding",
     "password",
     "per page",
+    "product updates",
     "remember",
     "search",
     "sort",
@@ -256,6 +259,32 @@ async fn each_field_error_of_each_form_uses_the_language(app: Application) -> la
         .json(json!({ "email": 5, "password": true, "remember": "maybe" }))
         .await;
     all.extend(messages_of(&field_errors(&wrong_types)));
+
+    // Notification preferences accept booleans on both the web form and the JSON endpoint.
+    let page = app
+        .post("/settings/notifications")
+        .acting_as(&user)
+        .from("/settings/notifications")
+        .header("accept-language", "de")
+        .form([("marketing", "maybe"), ("product_updates", "1"), ("onboarding", "1")])
+        .await;
+    let json = app
+        .patch("/api/auth/notification-preferences")
+        .acting_as(&user)
+        .header("accept-language", "de")
+        .json(json!({ "marketing": "maybe" }))
+        .await;
+    let errors = field_errors(&page);
+    assert_eq!(
+        errors,
+        field_errors(&json),
+        "/settings/notifications and /api/auth/notification-preferences differ"
+    );
+    assert!(
+        !messages_of(&errors).is_empty(),
+        "/settings/notifications has no errors"
+    );
+    all.extend(messages_of(&errors));
 
     // Avatar upload validation messages are web-only (no API endpoint).
     let _disk = storage::fake("local")?;
@@ -791,6 +820,103 @@ async fn the_profile_page_and_its_errors_use_the_language(app: Application) -> l
     assert_eq!(unchanged.first_name, "Ada");
     assert_eq!(unchanged.last_name, "Lovelace");
     assert_eq!(unchanged.locale, fr_user.locale);
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_notification_preferences_page_and_messages_use_the_language(app: Application) -> laravel::Result<()> {
+    let user = User::factory().state(|user, _| user.locale("de")).create().await?;
+
+    let page = app
+        .get("/settings/notifications")
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await;
+    page.assert_head().title("[de] Notifications · Laravel");
+    page.assert_inertia()
+        .component("settings/Notifications")
+        .equals("locale", "de")
+        .equals(
+            "preferences",
+            json!({ "marketing": false, "product_updates": true, "onboarding": true }),
+        )
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Notifications",
+                "Choose which optional emails you receive.",
+                "Marketing",
+                "News, offers and announcements.",
+                "Product updates",
+                "New features and improvements.",
+                "Onboarding",
+                "Guides to help you get started.",
+                "Security and account emails are always sent.",
+                "Save",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    app.post("/settings/notifications")
+        .acting_as(&user)
+        .from("/settings/notifications")
+        .header("accept-language", "en")
+        .form([("marketing", "1"), ("product_updates", "1"), ("onboarding", "1")])
+        .await
+        .assert_redirect_to_route(notification_preferences::edit, ())
+        .assert_session_has("status", "[de] Your notification preferences have been saved.");
+
+    app.get("/api/auth/notification-preferences")
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_ok()
+        .assert_json(json!({
+            "success": true,
+            "message": "M_AUTH_NOTIFICATION_PREFERENCES",
+            "data": { "marketing": true, "product_updates": true, "onboarding": true },
+        }));
+
+    app.patch("/api/auth/notification-preferences")
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .json(json!({ "marketing": false, "onboarding": false }))
+        .await
+        .assert_ok()
+        .assert_json(json!({
+            "success": true,
+            "message": "M_AUTH_UPDATE_NOTIFICATION_PREFERENCES",
+            "data": { "marketing": false, "product_updates": true, "onboarding": false },
+        }));
+
+    let invalid = app
+        .post("/settings/notifications")
+        .acting_as(&user)
+        .from("/settings/notifications")
+        .header("accept-language", "en")
+        .form([("marketing", "maybe"), ("product_updates", "1"), ("onboarding", "1")])
+        .await;
+    assert_eq!(
+        field_errors(&invalid),
+        json!({ "marketing": ["[de] The [de] marketing field must be true or false."] })
+    );
+
+    let invalid_json = app
+        .patch("/api/auth/notification-preferences")
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .json(json!({ "marketing": "maybe" }))
+        .await;
+    invalid_json
+        .assert_unprocessable()
+        .assert_json(json!({ "success": false, "message": "E_VALIDATION_ERROR", "status": 422 }));
+    assert_eq!(
+        field_errors(&invalid_json),
+        json!({ "marketing": ["[de] The [de] marketing field must be true or false."] })
+    );
 
     Ok(())
 }

@@ -53,6 +53,14 @@ fn assert_layout_dark_mode_and_text(
         html.contains(&expected_footer),
         "{name}: HTML missing footer `{expected_footer}`"
     );
+    let preferences_url = format!(
+        "{}/settings/notifications",
+        laravel::config().app.url.trim_end_matches('/')
+    );
+    assert!(
+        html.contains("Manage email preferences") && html.contains(&format!(r#"href="{preferences_url}""#)),
+        "{name}: HTML missing footer link to `{preferences_url}`"
+    );
     assert!(
         html.contains(expected_copy),
         "{name}: HTML missing body text `{expected_copy}`"
@@ -67,6 +75,10 @@ fn assert_layout_dark_mode_and_text(
     assert!(
         text.contains(app_name) && text.contains("All rights reserved."),
         "{name}: text part missing footer with `{app_name}` and `All rights reserved.`"
+    );
+    assert!(
+        text.contains("Manage email preferences") && text.contains(&preferences_url),
+        "{name}: text part missing footer link to `{preferences_url}`"
     );
     for forbidden in ["<table", "<a ", "<html", "<meta", "<style", "<div", "<p>", "<br"] {
         assert!(
@@ -243,11 +255,20 @@ fn assert_origin_only(url: &str, html: Option<&str>, text: Option<&str>, expecte
         !url.contains(EVIL_HOST),
         "URL `{url}` leaked spoofed host `{EVIL_HOST}`"
     );
+    let preferences_link = format!("{ORIGIN}/settings/notifications");
     if let Some(html) = html {
         assert!(!html.contains(EVIL_HOST), "HTML body leaked spoofed host `{EVIL_HOST}`");
+        assert!(
+            html.contains(&format!(r#"href="{preferences_link}""#)),
+            "HTML footer link does not start with `{ORIGIN}`"
+        );
     }
     if let Some(text) = text {
         assert!(!text.contains(EVIL_HOST), "text body leaked spoofed host `{EVIL_HOST}`");
+        assert!(
+            text.contains(&preferences_link),
+            "text footer link does not start with `{ORIGIN}`"
+        );
     }
 }
 

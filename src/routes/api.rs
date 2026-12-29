@@ -3,7 +3,8 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::api::{
-    current_user, email_verifications, password_reset_links, password_resets, profile, registrations, sessions,
+    current_user, email_verifications, notification_preferences, password_reset_links, password_resets, profile,
+    registrations, sessions,
 };
 use crate::http::limits;
 
@@ -34,6 +35,13 @@ pub fn routes(route: &mut Router) {
                 route
                     .patch("/profile", profile::update)
                     .middleware(RequireVerifiedEmail);
+                route
+                    .get("/notification-preferences", notification_preferences::show)
+                    .middleware(RequireVerifiedEmail);
+                route
+                    .patch("/notification-preferences", notification_preferences::update)
+                    .middleware(RequireVerifiedEmail)
+                    .middleware(limits::notification_preferences());
                 route.delete("/logout", sessions::destroy);
                 route
                     .post("/email/verification-notification", email_verifications::store)

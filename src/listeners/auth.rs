@@ -6,6 +6,7 @@ use laravel::prelude::*;
 use crate::http::handlers::dashboard;
 use crate::mail::{PasswordChanged, Welcome, email_url};
 use crate::models::User;
+use crate::notifications::{NotificationKind, queue_if_allowed};
 
 #[listener]
 pub async fn send_welcome_email(event: Event<EmailVerified<User>>) -> laravel::Result<()> {
@@ -16,9 +17,10 @@ pub async fn send_welcome_email(event: Event<EmailVerified<User>>) -> laravel::R
         dashboard_url,
     };
 
-    mail::to(&event.user).queue(welcome).await?;
-
-    Ok(())
+    queue_if_allowed(&event.user, NotificationKind::Onboarding, async || {
+        mail::to(&event.user).queue(welcome).await
+    })
+    .await
 }
 
 #[listener]
@@ -36,7 +38,8 @@ async fn queue_password_changed(user: &User) -> laravel::Result<()> {
         first_name: user.first_name.clone(),
     };
 
-    mail::to(user).queue(changed).await?;
-
-    Ok(())
+    queue_if_allowed(user, NotificationKind::Always, async || {
+        mail::to(user).queue(changed).await
+    })
+    .await
 }
