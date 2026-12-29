@@ -31,6 +31,33 @@ Deploy `queue` and `scheduler` whenever you deploy `web`, so they run the same b
   is small, build the image in CI, push it to a registry, and use Easypanel's Docker Image source
   instead.
 
+## Storage
+
+Uploaded files (such as user avatars) are written to the default disk configured by
+`FILESYSTEM_DISK`.
+
+- **Single-host deploy (`local`, default):** keep `FILESYSTEM_DISK=local` and mount a persistent
+  volume at `/app/storage` on `web` (and the same volume on `queue` if jobs touch files). Files live
+  under `storage/app/private/users/<id>/` and are served inline by the app at `/users/{id}/avatar`.
+  Do not use the `local` disk across multiple `web` replicas or containers without shared storage.
+- **Multi-instance / stateless deploy (`s3`):** `Cargo.toml` does not enable the `s3` Cargo feature
+  by default (its current features are `["database-postgres", "redis", "sqs", "opentelemetry"]`).
+  Add `"s3"` to the `laravel-rust` dependency features in `Cargo.toml`, rebuild the Docker image,
+  and set `FILESYSTEM_DISK=s3` along with the variables below.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `FILESYSTEM_DISK` | `local` | Default disk (`local` or `s3`). |
+| `AWS_BUCKET` | none | Bucket name (required when `FILESYSTEM_DISK=s3`). |
+| `AWS_DEFAULT_REGION` | `us-east-1` | Bucket region. |
+| `AWS_ACCESS_KEY_ID` | none | Optional access key ID. Without both key variables, the AWS SDK default credential chain (such as an IAM role) is used. |
+| `AWS_SECRET_ACCESS_KEY` | none | Optional secret access key, paired with `AWS_ACCESS_KEY_ID`. |
+| `AWS_SESSION_TOKEN` | none | Optional session token for temporary credentials. |
+| `AWS_ENDPOINT` | none | Optional endpoint for S3-compatible stores (Cloudflare R2, DigitalOcean Spaces, MinIO). |
+| `AWS_USE_PATH_STYLE_ENDPOINT` | `false` | Set `true` for MinIO or other path-style providers. |
+| `AWS_PREFIX` | empty | Optional object key prefix. |
+| `AWS_URL` | none | Optional public or CDN base URL. |
+
 ## Health checks
 
 Only `web` serves HTTP, so only `web` has these.

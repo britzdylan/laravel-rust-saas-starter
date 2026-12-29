@@ -1,4 +1,5 @@
 mod account_deletions;
+mod avatars;
 mod email_changes;
 mod email_verifications;
 mod password_changes;

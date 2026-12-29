@@ -2,7 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 
 import { useTranslation } from '../lang';
 import type { SharedProps } from '../types';
-import { Avatar, AvatarFallback } from './ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Button } from './ui/button';
 import {
     DropdownMenu,
@@ -22,13 +22,14 @@ export default function UserMenu() {
         return null;
     }
 
-    const { first_name, last_name, email } = auth.user;
+    const { first_name, last_name, email, avatar_url } = auth.user;
 
     return (
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" />}>
                 <span className="sr-only">{t('Account menu')}</span>
                 <Avatar size="sm" aria-hidden>
+                    {avatar_url && <AvatarImage src={avatar_url} alt="" />}
                     <AvatarFallback className="uppercase">
                         {first_name.charAt(0)}
                         {last_name.charAt(0)}

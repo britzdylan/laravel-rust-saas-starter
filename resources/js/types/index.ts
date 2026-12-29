@@ -6,6 +6,7 @@ export interface User {
     email_verified_at: string | null;
     pending_email: string | null;
     locale: string | null;
+    avatar_url: string | null;
     created_at: string;
     updated_at: string;
 }
