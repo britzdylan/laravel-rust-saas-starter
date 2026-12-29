@@ -1,24 +1,26 @@
 use laravel::auth::events::{EmailVerified, PasswordReset, PasswordUpdated};
 use laravel::event::{Event, listener};
 use laravel::mail;
+use laravel::notification;
 use laravel::prelude::*;
 
 use crate::http::handlers::dashboard;
-use crate::mail::{PasswordChanged, Welcome, email_url};
+use crate::mail::{PasswordChanged, email_url};
 use crate::models::User;
+use crate::notifications::welcome::{PasswordChangedNotice, WelcomeNotice};
 use crate::notifications::{NotificationKind, queue_if_allowed};
 
 #[listener]
 pub async fn send_welcome_email(event: Event<EmailVerified<User>>) -> laravel::Result<()> {
     let dashboard_url = email_url(&route!(dashboard::show)?)?;
 
-    let welcome = Welcome {
-        first_name: event.user.first_name.clone(),
-        dashboard_url,
-    };
-
     queue_if_allowed(&event.user, NotificationKind::Onboarding, async || {
-        mail::to(&event.user).queue(welcome).await
+        notification::to(&event.user)
+            .queue(WelcomeNotice {
+                first_name: event.user.first_name.clone(),
+                dashboard_url,
+            })
+            .await
     })
     .await
 }
@@ -41,5 +43,7 @@ async fn queue_password_changed(user: &User) -> laravel::Result<()> {
     queue_if_allowed(user, NotificationKind::Always, async || {
         mail::to(user).queue(changed).await
     })
-    .await
+    .await?;
+
+    notification::to(user).queue(PasswordChangedNotice).await
 }

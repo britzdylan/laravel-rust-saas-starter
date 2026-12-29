@@ -6,9 +6,10 @@ use app::mail::{
     Welcome,
 };
 use app::models::{NotificationPreferences, User};
-use app::notifications::{NotificationKind, PreferenceKey, queue_if_allowed, should_send};
+use app::notifications::{NotificationKind, PreferenceKey, WelcomeNotice, queue_if_allowed, should_send};
 use laravel::db;
 use laravel::mail;
+use laravel::notification;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -100,8 +101,9 @@ async fn new_users_get_the_documented_defaults(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
-async fn an_onboarding_preference_off_suppresses_the_welcome_email(app: Application) -> laravel::Result<()> {
+async fn an_onboarding_preference_off_suppresses_both_channels(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
+    let notifications = notification::fake();
     let user = User::factory().unverified().create().await?;
     NotificationPreferences::save_for(user.id, false, true, false).await?;
 
@@ -113,7 +115,12 @@ async fn an_onboarding_preference_off_suppresses_the_welcome_email(app: Applicat
     assert!(verified.email_verified_at.is_some());
 
     mail.assert_queued_to::<VerifyYourEmail>(&user.email);
+    notifications.assert_not_sent::<WelcomeNotice>();
     assert_eq!(mail.queued::<Welcome>().len(), 0);
+    assert_eq!(
+        db::query!("SELECT COUNT(*) FROM notifications").scalar::<i64>().await?,
+        Some(0)
+    );
 
     Ok(())
 }

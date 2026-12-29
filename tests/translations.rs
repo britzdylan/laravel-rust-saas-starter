@@ -17,7 +17,7 @@ use app::models::User;
 use laravel::http::client::Attachment;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::{lang, mail, storage};
+use laravel::{db, lang, mail, storage};
 use serde_json::{Value, json};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
@@ -1328,6 +1328,93 @@ async fn a_page_behind_sign_in_gets_the_texts_of_the_parts_in_the_language(app: 
 
             true
         });
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_notification_inbox_texts_use_the_language(app: Application) -> laravel::Result<()> {
+    let ada = User::factory().state(|user, _| user.locale("de")).create().await?;
+
+    for (kind, data, at) in [
+        ("welcome", json!({}), "2026-12-20 23:30:00+00"),
+        ("password_changed", json!({}), "2026-12-21 23:30:00+00"),
+        ("team_invitation", json!({ "team_id": 42 }), "2026-12-22 23:30:00+00"),
+    ] {
+        let user_id = ada.id;
+        db::query!(
+            "INSERT INTO notifications (user_id, type, data, created_at, updated_at) \
+             VALUES ({user_id}, {kind}, {data}, {at}::timestamp, {at}::timestamp)"
+        )
+        .insert()
+        .await?;
+    }
+
+    app.get("/dashboard")
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .await
+        .assert_inertia()
+        .equals("locale", "de")
+        .equals("unread_count", 3)
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Notifications",
+                "Mark all as read",
+                "Mark as read",
+                "You have no unread notifications.",
+                "We could not load this.",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"), "page text `{text}`");
+            }
+
+            true
+        })
+        .satisfies("codes", |texts: Value| {
+            assert_eq!(texts["M_NOTIFICATIONS"], "[de] These are your unread notifications.");
+            assert_eq!(
+                texts["M_NOTIFICATION_READ"],
+                "[de] The notification has been marked as read."
+            );
+            assert_eq!(
+                texts["M_NOTIFICATIONS_READ_ALL"],
+                "[de] All notifications have been marked as read."
+            );
+
+            true
+        });
+
+    let response = app
+        .get("/api/notifications")
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .await;
+    response.assert_ok();
+    assert_eq!(response.json()["message"], "M_NOTIFICATIONS");
+    assert_eq!(response.json()["data"]["unread_count"], 3);
+
+    let items = response.json()["data"]["notifications"].as_array().unwrap().clone();
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[0]["title"], "[de] Team invitation");
+    assert_eq!(items[0]["body"], "[de] You have been invited to join a team.");
+    assert_eq!(items[0]["url"], "/teams/42");
+    assert_eq!(items[0]["created_at"], "22. Dezember 2026");
+
+    assert_eq!(items[1]["title"], "[de] Your password was changed");
+    assert_eq!(
+        items[1]["body"],
+        "[de] If you didn't make this change, reset your password again right away and contact support."
+    );
+    assert_eq!(items[1]["url"], "/settings/password");
+    assert_eq!(items[1]["created_at"], "21. Dezember 2026");
+
+    assert_eq!(items[2]["title"], "[de] Welcome aboard");
+    assert_eq!(
+        items[2]["body"],
+        "[de] Your email address is verified and your account is ready to use."
+    );
+    assert_eq!(items[2]["url"], "/dashboard");
+    assert_eq!(items[2]["created_at"], "20. Dezember 2026");
 
     Ok(())
 }

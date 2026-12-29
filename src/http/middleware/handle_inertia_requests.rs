@@ -4,13 +4,17 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::lang as texts;
-use crate::models::User;
+use crate::models::{InboxNotification, User};
 
 pub struct HandleInertiaRequests;
 
 impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<User> = request.user().await?;
+        let unread_count = match &user {
+            Some(user) => InboxNotification::unread_count(user.id).await?,
+            None => 0,
+        };
         let user = user
             .map(|user| {
                 let avatar_url = user.avatar_url();
@@ -26,6 +30,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             auth => json!({ "user": user }),
             // A partial reload must also get it, or the page keeps the message of the last response.
             status => inertia::always(request.session().ok().and_then(|session| session.get::<String>("status"))),
+            unread_count => inertia::always(unread_count),
             locale => lang::locale(),
             dir => texts::direction(),
             translations => texts::page_texts(),

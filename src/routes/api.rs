@@ -3,8 +3,8 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::api::{
-    current_user, email_verifications, notification_preferences, password_reset_links, password_resets, profile,
-    registrations, sessions,
+    current_user, email_verifications, notification_preferences, notifications, password_reset_links, password_resets,
+    profile, registrations, sessions,
 };
 use crate::http::limits;
 
@@ -48,4 +48,17 @@ pub fn routes(route: &mut Router) {
                     .middleware(limits::verification_resends());
             });
     });
+
+    route
+        .middleware(Authenticate)
+        .middleware(limits::signed_in())
+        .group(|route| {
+            route.get("/notifications", notifications::index);
+            route
+                .post("/notifications/read-all", notifications::mark_all_read)
+                .middleware(limits::notification_reads());
+            route
+                .post("/notifications/{notification}/read", notifications::mark_read)
+                .middleware(limits::notification_reads());
+        });
 }

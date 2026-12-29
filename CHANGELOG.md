@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.11.0] - 2026-12-29
+
+### Added
+
+- add the in-app notification inbox (69a4e54)
+
 ## [0.10.0] - 2026-12-29
 
 ### Added

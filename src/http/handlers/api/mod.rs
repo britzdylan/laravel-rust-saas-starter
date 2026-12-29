@@ -1,6 +1,7 @@
 pub mod current_user;
 pub mod email_verifications;
 pub mod notification_preferences;
+pub mod notifications;
 pub mod password_reset_links;
 pub mod password_resets;
 pub mod profile;
