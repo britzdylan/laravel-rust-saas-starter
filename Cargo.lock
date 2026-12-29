@@ -2795,7 +2795,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-playground"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "icu_datetime",
  "icu_decimal",
