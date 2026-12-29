@@ -4,12 +4,12 @@ use laravel::mail;
 use laravel::prelude::*;
 
 use crate::http::handlers::dashboard;
-use crate::mail::{PasswordChanged, Welcome};
+use crate::mail::{PasswordChanged, Welcome, email_url};
 use crate::models::User;
 
 #[listener]
 pub async fn send_welcome_email(event: Event<EmailVerified<User>>) -> laravel::Result<()> {
-    let dashboard_url = route!(dashboard::show)?;
+    let dashboard_url = email_url(&route!(dashboard::show)?)?;
 
     let welcome = Welcome {
         first_name: event.user.first_name.clone(),

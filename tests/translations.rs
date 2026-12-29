@@ -538,10 +538,29 @@ async fn the_email_change_page_and_emails_use_the_language(app: Application) -> 
     let confirm = &mail.queued::<ConfirmEmailChange>()[0];
     assert_eq!(confirm.subject(), "[de] Confirm your new email address");
     assert_eq!(untranslated(confirm.html().unwrap(), &name), Vec::<&str>::new());
+    let confirm_text = confirm.text().unwrap();
+    for expected in [
+        "[de] Confirm your new email address",
+        "[de] Confirm email address",
+        "[de] If the button doesn't work, paste this URL into your browser:",
+        "[de] All rights reserved.",
+    ] {
+        assert!(
+            confirm_text.contains(expected),
+            "ConfirmEmailChange text missing `{expected}`"
+        );
+    }
 
     let notice = &mail.queued::<EmailChangeRequested>()[0];
     assert_eq!(notice.subject(), "[de] Email change requested");
     assert_eq!(untranslated(notice.html().unwrap(), &name), Vec::<&str>::new());
+    let notice_text = notice.text().unwrap();
+    for expected in ["[de] Email change requested", "[de] All rights reserved."] {
+        assert!(
+            notice_text.contains(expected),
+            "EmailChangeRequested text missing `{expected}`"
+        );
+    }
 
     let link = confirm.mailable().url.clone();
 
@@ -919,22 +938,61 @@ async fn each_email_shows_only_the_readers_language(app: Application) -> laravel
     changed.assert_redirect();
 
     let name = laravel::config().app.name.clone();
-    let check = |subject: &str, html: Option<&str>| {
+    let check = |subject: &str, html: Option<&str>, text: Option<&str>, required: &[&str]| {
         assert!(subject.starts_with("[de] "), "{subject}");
         assert_eq!(untranslated(html.unwrap(), &name), Vec::<&str>::new(), "{subject}");
+        let text = text.unwrap();
+        assert!(
+            text.contains("[de] All rights reserved."),
+            "{subject}: text missing translated footer"
+        );
+        for expected in required {
+            assert!(text.contains(expected), "{subject}: text missing `{expected}`");
+        }
     };
 
     let sent = &mail.queued::<ResetYourPassword>()[0];
-    check(sent.subject(), sent.html());
+    check(
+        sent.subject(),
+        sent.html(),
+        sent.text(),
+        &[
+            "[de] Reset password",
+            "[de] If the button doesn't work, paste this URL into your browser:",
+        ],
+    );
     let sent = &mail.queued::<PasswordChanged>()[0];
-    check(sent.subject(), sent.html());
+    check(
+        sent.subject(),
+        sent.html(),
+        sent.text(),
+        &["[de] Your password was changed"],
+    );
     assert_eq!(mail.queued::<PasswordChanged>().len(), 2);
     let sent = &mail.queued::<PasswordChanged>()[1];
-    check(sent.subject(), sent.html());
+    check(
+        sent.subject(),
+        sent.html(),
+        sent.text(),
+        &["[de] Your password was changed"],
+    );
     let sent = &mail.queued::<VerifyYourEmail>()[0];
-    check(sent.subject(), sent.html());
+    check(
+        sent.subject(),
+        sent.html(),
+        sent.text(),
+        &[
+            "[de] Verify email address",
+            "[de] If the button doesn't work, paste this URL into your browser:",
+        ],
+    );
     let sent = &mail.queued::<Welcome>()[0];
-    check(sent.subject(), sent.html());
+    check(
+        sent.subject(),
+        sent.html(),
+        sent.text(),
+        &["[de] Welcome,", "[de] Go to your dashboard"],
+    );
 
     app.post("/settings/delete-account")
         .with_cookies_from(&changed)
@@ -947,7 +1005,12 @@ async fn each_email_shows_only_the_readers_language(app: Application) -> laravel
 
     let sent = &mail.queued::<AccountDeleted>()[0];
     assert_eq!(sent.subject(), "[de] Your account has been deleted");
-    check(sent.subject(), sent.html());
+    check(
+        sent.subject(),
+        sent.html(),
+        sent.text(),
+        &["[de] All of your data and active sessions have been removed."],
+    );
 
     Ok(())
 }

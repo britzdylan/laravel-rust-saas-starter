@@ -2795,8 +2795,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-playground"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
+ "hmac",
  "icu_datetime",
  "icu_decimal",
  "icu_locale_core",
@@ -2806,6 +2807,7 @@ dependencies = [
  "mimalloc",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
  "tokio",
  "tracing",

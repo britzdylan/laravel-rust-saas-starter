@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use crate::http::handlers::password_resets;
 use crate::http::handlers::registrations::Registration;
 use crate::http::limits;
-use crate::mail::{ResetYourPassword, VerifyYourEmail};
+use crate::mail::{ResetYourPassword, VerifyYourEmail, email_signed_url, email_url};
 use crate::models::User;
 
 pub async fn register(
@@ -50,7 +50,7 @@ pub async fn send_verification_link(verification: &EmailVerification<User>, user
 }
 
 async fn queue_verification_link(verification: &EmailVerification<User>, user: &User) -> laravel::Result<()> {
-    let url = verification.url(user)?;
+    let url = email_signed_url(&verification.url(user)?)?;
 
     mail::to(user).queue(VerifyYourEmail::new(url)).await
 }
@@ -61,7 +61,7 @@ pub async fn send_reset_link(passwords: &Passwords<User>, email: &str) -> larave
 
     passwords
         .send_reset_link_with(email, async |user, token| {
-            let url = route!(password_resets::create, token = &token, email = email)?;
+            let url = email_url(&route!(password_resets::create, token = &token, email = email)?)?;
 
             mail::to(&user).queue(ResetYourPassword::new(url, token)).await
         })
