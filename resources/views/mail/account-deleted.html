@@ -1,0 +1,7 @@
+{% extends "mail.base" %}
+
+{% block content %}
+    <h1>{{ __("Your account has been deleted") }}</h1>
+    <p>{{ __("Hi :name, your :app account has been deleted.", name=first_name, app=app_name) }}</p>
+    <p>{{ __("All of your data and active sessions have been removed.") }}</p>
+{% endblock %}

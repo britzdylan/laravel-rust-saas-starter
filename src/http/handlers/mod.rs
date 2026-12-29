@@ -1,3 +1,4 @@
+pub mod account_deletions;
 pub mod api;
 pub mod appearance;
 pub mod dashboard;

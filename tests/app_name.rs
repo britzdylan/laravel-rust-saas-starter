@@ -41,6 +41,11 @@ async fn each_page_title_ends_with_the_application_name(app: Application) -> lar
         .await
         .assert_head()
         .title("Password · Acme");
+    app.get("/settings/delete-account")
+        .acting_as(&user)
+        .await
+        .assert_head()
+        .title("Delete account · Acme");
 
     let unverified = User::factory().unverified().create().await?;
     app.get("/verify-email")

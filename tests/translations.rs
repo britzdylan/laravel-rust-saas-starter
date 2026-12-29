@@ -2,12 +2,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::OnceLock;
 
+use app::actions::account_deletion::{ClosureStep, ClosureSteps};
 use app::http::codes;
-use app::http::handlers::{passwords, profiles};
+use app::http::handlers::{account_deletions, passwords, profiles};
 use app::lang::{PAGE_TEXTS, date, money, number};
-use app::mail::{PasswordChanged, ResetYourPassword, VerifyYourEmail, Welcome};
+use app::mail::{AccountDeleted, PasswordChanged, ResetYourPassword, VerifyYourEmail, Welcome};
 use app::models::User;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -373,6 +375,85 @@ async fn the_password_page_and_its_errors_use_the_language(app: Application) -> 
 }
 
 #[laravel::test(app = with_german)]
+async fn the_delete_account_page_and_its_errors_use_the_language(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory()
+        .state(|user, _| {
+            user.first_name("Ada")
+                .last_name("Lovelace")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+
+    let page = app
+        .get("/settings/delete-account")
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await;
+    page.assert_head().title("[de] Delete account · Laravel");
+    page.assert_inertia()
+        .component("settings/DeleteAccount")
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Delete account",
+                "Permanently delete your account and all of its data.",
+                "This action cannot be undone. Your account and all of its data will be permanently deleted.",
+                "Current password",
+                "Cancel",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    let session = app
+        .post("/login")
+        .header("accept-language", "en")
+        .form([("email", user.email.as_str()), ("password", "Secret123")])
+        .await;
+    session.assert_redirect();
+
+    app.post("/settings/delete-account")
+        .with_cookies_from(&session)
+        .from("/settings/delete-account")
+        .header("accept-language", "en")
+        .form([("current_password", "Wrong12345")])
+        .await
+        .assert_invalid(&["current_password"])
+        .assert_invalid_messages(&[("current_password", "[de] The password is incorrect.")]);
+
+    let failing: ClosureStep = Arc::new(|_context| Box::pin(async { Err(laravel::Error::msg("closure step failed")) }));
+    app.swap(ClosureSteps(vec![("failing", failing)]));
+
+    app.post("/settings/delete-account")
+        .with_cookies_from(&session)
+        .from("/settings/delete-account")
+        .header("accept-language", "en")
+        .form([("current_password", "Secret123")])
+        .await
+        .assert_redirect_to_route(account_deletions::edit, ())
+        .assert_session_has("status", "[de] We couldn't delete your account. Please try again.");
+
+    app.swap(ClosureSteps::default());
+
+    app.post("/settings/delete-account")
+        .with_cookies_from(&session)
+        .from("/settings/delete-account")
+        .header("accept-language", "en")
+        .form([("current_password", "Secret123")])
+        .await
+        .assert_redirect_to("/login")
+        .assert_session_has("status", "[de] Your account has been deleted.");
+
+    mail.assert_queued_where::<AccountDeleted>(|sent| sent.subject() == "[de] Your account has been deleted");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
 async fn the_profile_page_and_its_errors_use_the_language(app: Application) -> laravel::Result<()> {
     let user = User::factory()
         .state(|user, _| user.first_name("Ada").last_name("Lovelace").password("Secret123"))
@@ -662,7 +743,8 @@ async fn each_email_shows_only_the_readers_language(app: Application) -> laravel
         .await;
     session.assert_redirect();
 
-    app.post("/settings/password")
+    let changed = app
+        .post("/settings/password")
         .with_cookies_from(&session)
         .from("/settings/password")
         .header("accept-language", "en")
@@ -671,8 +753,8 @@ async fn each_email_shows_only_the_readers_language(app: Application) -> laravel
             ("password", "AnotherSecret123"),
             ("password_confirmation", "AnotherSecret123"),
         ])
-        .await
-        .assert_redirect();
+        .await;
+    changed.assert_redirect();
 
     let name = laravel::config().app.name.clone();
     let check = |subject: &str, html: Option<&str>| {
@@ -690,6 +772,19 @@ async fn each_email_shows_only_the_readers_language(app: Application) -> laravel
     let sent = &mail.queued::<VerifyYourEmail>()[0];
     check(sent.subject(), sent.html());
     let sent = &mail.queued::<Welcome>()[0];
+    check(sent.subject(), sent.html());
+
+    app.post("/settings/delete-account")
+        .with_cookies_from(&changed)
+        .from("/settings/delete-account")
+        .header("accept-language", "en")
+        .form([("current_password", "AnotherSecret123")])
+        .await
+        .assert_redirect_to("/login")
+        .assert_session_has("status", "[de] Your account has been deleted.");
+
+    let sent = &mail.queued::<AccountDeleted>()[0];
+    assert_eq!(sent.subject(), "[de] Your account has been deleted");
     check(sent.subject(), sent.html());
 
     Ok(())

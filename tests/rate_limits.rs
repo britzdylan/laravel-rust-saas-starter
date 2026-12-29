@@ -401,3 +401,66 @@ async fn password_changes_are_limited_for_each_user(app: Application) -> laravel
 
     Ok(())
 }
+
+#[laravel::test]
+async fn account_deletions_are_limited_for_each_user(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory()
+        .state(|user, _| user.password("Secret123"))
+        .create()
+        .await?;
+    let other = User::factory()
+        .state(|user, _| user.password("Secret123"))
+        .create()
+        .await?;
+
+    let session = app
+        .post("/login")
+        .form([("email", user.email.as_str()), ("password", "Secret123")])
+        .await;
+    session.assert_redirect();
+
+    for _ in 0..6 {
+        app.post("/settings/delete-account")
+            .with_cookies_from(&session)
+            .from("/settings/delete-account")
+            .form([("current_password", "Wrong12345")])
+            .await
+            .assert_redirect();
+    }
+
+    let refused = app
+        .post("/settings/delete-account")
+        .with_cookies_from(&session)
+        .from("/settings/delete-account")
+        .form([("current_password", "Secret123")])
+        .await;
+    refused.assert_status(429);
+    assert!(refused.header("retry-after").is_some());
+
+    User::find_or_fail(user.id).await?;
+    mail.assert_nothing_sent();
+
+    let other_session = app
+        .post("/login")
+        .form([("email", other.email.as_str()), ("password", "Secret123")])
+        .await;
+    app.post("/settings/delete-account")
+        .with_cookies_from(&other_session)
+        .from("/settings/delete-account")
+        .form([("current_password", "Secret123")])
+        .await
+        .assert_redirect_to("/login")
+        .assert_session_has("status", "Your account has been deleted.");
+
+    app.travel(1.minute());
+    app.post("/settings/delete-account")
+        .with_cookies_from(&session)
+        .from("/settings/delete-account")
+        .form([("current_password", "Secret123")])
+        .await
+        .assert_redirect_to("/login")
+        .assert_session_has("status", "Your account has been deleted.");
+
+    Ok(())
+}
