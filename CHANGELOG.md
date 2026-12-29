@@ -2,6 +2,16 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.5.0] - 2026-12-29
+
+### Added
+
+- add the profile settings page (62c6b9a)
+
+### Maintenance
+
+- fix lint warnings in the guard and release script (87a527e)
+
 ## [0.4.1] - 2026-12-28
 
 ### Maintenance

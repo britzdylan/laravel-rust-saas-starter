@@ -28,7 +28,7 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 }
 
 test('US2.10 a visitor who is not signed in gets the sign-in page', async ({ page }) => {
-    for (const path of ['/dashboard', '/settings/appearance', '/settings/password']) {
+    for (const path of ['/dashboard', '/settings/appearance', '/settings/profile', '/settings/password']) {
         await page.goto(path);
         await expect(page).toHaveURL('/login');
     }

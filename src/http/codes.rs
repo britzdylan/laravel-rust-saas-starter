@@ -48,6 +48,7 @@ codes![
     M_AUTH_REGISTER => "Your account is created. Check your email.",
     M_AUTH_RESET_PASSWORD_REQUEST => "If that email has an account, we've sent it a password reset link.",
     M_AUTH_UPDATE_PASSWORD => "Your password has been reset.",
+    M_AUTH_UPDATE_PROFILE => "Your profile has been saved.",
     M_AUTH_USER => "These are your account details.",
     M_AUTH_VALIDATE_PASSWORD_RESET => "This password reset link is valid.",
     M_READY => "The application is ready.",

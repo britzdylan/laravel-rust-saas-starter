@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use app::http::codes;
-use app::http::handlers::passwords;
+use app::http::handlers::{passwords, profiles};
 use app::lang::{PAGE_TEXTS, date, money, number};
 use app::mail::{PasswordChanged, ResetYourPassword, VerifyYourEmail, Welcome};
 use app::models::User;
@@ -33,6 +33,7 @@ const FORM_MESSAGES: &[&str] = &[
     "This password reset token is invalid.",
     "The :attribute field must be a string.",
     "The :attribute has already been taken.",
+    "The selected :attribute is invalid.",
 ];
 
 /// The English texts that shadcn/ui writes in the source of its parts.
@@ -58,6 +59,7 @@ const FIELDS: &[&str] = &[
     "email",
     "current password",
     "first name",
+    "language",
     "last name",
     "password",
     "per page",
@@ -193,6 +195,39 @@ async fn each_field_error_of_each_form_uses_the_language(app: Application) -> la
         let errors = field_errors(&page);
         assert_eq!(errors, field_errors(&json), "{web} and {api} differ");
         assert!(!messages_of(&errors).is_empty(), "{web} has no errors");
+        all.extend(messages_of(&errors));
+    }
+
+    let user = User::factory().create().await?;
+    let profile_long = "a".repeat(31);
+    let profile_cases: [&[(&str, &str)]; 3] = [
+        &[],
+        &[("first_name", &profile_long), ("last_name", &profile_long)],
+        &[("first_name", "Ada"), ("last_name", "Lovelace"), ("language", "fr")],
+    ];
+
+    for input in profile_cases {
+        let body: BTreeMap<&str, &str> = input.iter().copied().collect();
+        let page = app
+            .post("/settings/profile")
+            .acting_as(&user)
+            .header("accept-language", "de")
+            .form(input.to_vec())
+            .await;
+        let json = app
+            .patch("/api/auth/profile")
+            .acting_as(&user)
+            .header("accept-language", "de")
+            .json(&body)
+            .await;
+
+        let errors = field_errors(&page);
+        assert_eq!(
+            errors,
+            field_errors(&json),
+            "/settings/profile and /api/auth/profile differ"
+        );
+        assert!(!messages_of(&errors).is_empty(), "/settings/profile has no errors");
         all.extend(messages_of(&errors));
     }
 
@@ -333,6 +368,137 @@ async fn the_password_page_and_its_errors_use_the_language(app: Application) -> 
         .await
         .assert_redirect_to_route(passwords::edit, ())
         .assert_session_has("status", "[de] Your password has been changed.");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_profile_page_and_its_errors_use_the_language(app: Application) -> laravel::Result<()> {
+    let user = User::factory()
+        .state(|user, _| user.first_name("Ada").last_name("Lovelace").password("Secret123"))
+        .create()
+        .await?;
+
+    app.get("/settings/profile")
+        .acting_as(&user)
+        .header("accept-language", "de")
+        .await
+        .assert_inertia()
+        .component("settings/Profile")
+        .equals("locale", "de")
+        .equals(
+            "languages",
+            json!([
+                { "code": "en", "name": "English" },
+                { "code": "de", "name": "Deutsch" }
+            ]),
+        )
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Profile",
+                "Update your name and language.",
+                "First name",
+                "Last name",
+                "Language",
+                "Save",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    app.post("/settings/profile")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .header("accept-language", "de")
+        .form([("first_name", ""), ("last_name", "")])
+        .await
+        .assert_redirect_to("/settings/profile")
+        .assert_invalid(&["first_name", "last_name"])
+        .assert_invalid_messages(&[
+            ("first_name", "[de] The [de] first name field is required."),
+            ("last_name", "[de] The [de] last name field is required."),
+        ]);
+
+    app.post("/settings/profile")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .header("accept-language", "de")
+        .form([("first_name", "Grace"), ("last_name", "Hopper"), ("language", "de")])
+        .await
+        .assert_redirect_to_route(profiles::edit, ())
+        .assert_session_has("status", "[de] Your profile has been saved.");
+
+    let saved = User::find_or_fail(user.id).await?;
+    assert_eq!(saved.first_name, "Grace");
+    assert_eq!(saved.last_name, "Hopper");
+    assert_eq!(saved.locale.as_deref(), Some("de"));
+
+    app.get("/settings/profile")
+        .acting_as(&saved)
+        .header("accept-language", "en")
+        .await
+        .assert_see(r#"<html lang="de" dir="ltr">"#)
+        .assert_inertia()
+        .component("settings/Profile")
+        .equals("locale", "de")
+        .satisfies("translations", |texts: Value| {
+            for text in ["Profile", "Update your name and language.", "Language", "Save"] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    let api_user = User::factory()
+        .state(|user, _| user.first_name("Ada").last_name("Lovelace"))
+        .create()
+        .await?;
+
+    app.patch("/api/auth/profile")
+        .acting_as(&api_user)
+        .json(json!({ "first_name": "Ada", "last_name": "Lovelace", "language": "de" }))
+        .await
+        .assert_ok()
+        .assert_json(json!({
+            "success": true,
+            "message": "M_AUTH_UPDATE_PROFILE",
+            "data": { "locale": "de" },
+        }));
+
+    let updated = User::find_or_fail(api_user.id).await?;
+    assert_eq!(updated.locale.as_deref(), Some("de"));
+
+    let fr_user = User::factory()
+        .state(|user, _| user.first_name("Ada").last_name("Lovelace"))
+        .create()
+        .await?;
+
+    app.post("/settings/profile")
+        .acting_as(&fr_user)
+        .from("/settings/profile")
+        .header("accept-language", "de")
+        .form([("first_name", "Grace"), ("last_name", "Hopper"), ("language", "fr")])
+        .await
+        .assert_redirect_to("/settings/profile")
+        .assert_invalid(&["language"])
+        .assert_invalid_messages(&[("language", "[de] The selected [de] language is invalid.")]);
+
+    app.patch("/api/auth/profile")
+        .acting_as(&fr_user)
+        .header("accept-language", "de")
+        .json(json!({ "first_name": "Grace", "last_name": "Hopper", "language": "fr" }))
+        .await
+        .assert_unprocessable()
+        .assert_json(json!({ "success": false, "message": "E_VALIDATION_ERROR", "status": 422 }))
+        .assert_invalid(&["language"])
+        .assert_invalid_messages(&[("language", "[de] The selected [de] language is invalid.")]);
+
+    let unchanged = User::find_or_fail(fr_user.id).await?;
+    assert_eq!(unchanged.first_name, "Ada");
+    assert_eq!(unchanged.last_name, "Lovelace");
+    assert_eq!(unchanged.locale, fr_user.locale);
 
     Ok(())
 }

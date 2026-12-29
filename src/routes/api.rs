@@ -1,9 +1,9 @@
-use laravel::auth::Authenticate;
+use laravel::auth::{Authenticate, RequireVerifiedEmail};
 use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::api::{
-    current_user, email_verifications, password_reset_links, password_resets, registrations, sessions,
+    current_user, email_verifications, password_reset_links, password_resets, profile, registrations, sessions,
 };
 use crate::http::limits;
 
@@ -31,6 +31,9 @@ pub fn routes(route: &mut Router) {
             .middleware(limits::signed_in())
             .group(|route| {
                 route.get("/me", current_user::show);
+                route
+                    .patch("/profile", profile::update)
+                    .middleware(RequireVerifiedEmail);
                 route.delete("/logout", sessions::destroy);
                 route
                     .post("/email/verification-notification", email_verifications::store)

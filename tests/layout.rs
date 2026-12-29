@@ -3,12 +3,22 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn the_settings_pages_are_behind_sign_in(app: Application) -> laravel::Result<()> {
-    for path in ["/settings", "/settings/appearance", "/settings/password"] {
+    for path in [
+        "/settings",
+        "/settings/appearance",
+        "/settings/profile",
+        "/settings/password",
+    ] {
         app.get(path).await.assert_redirect_to("/login");
     }
 
     let unverified = User::factory().unverified().create().await?;
-    for path in ["/settings", "/settings/appearance", "/settings/password"] {
+    for path in [
+        "/settings",
+        "/settings/appearance",
+        "/settings/profile",
+        "/settings/password",
+    ] {
         app.get(path)
             .acting_as(&unverified)
             .await
@@ -33,6 +43,13 @@ async fn settings_opens_the_first_settings_page(app: Application) -> laravel::Re
         .assert_ok()
         .assert_inertia()
         .component("settings/Appearance");
+
+    app.get("/settings/profile")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("settings/Profile");
 
     app.get("/settings/password")
         .acting_as(&user)
