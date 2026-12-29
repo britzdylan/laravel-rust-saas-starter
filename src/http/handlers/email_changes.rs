@@ -17,6 +17,7 @@ use crate::events::auth::EmailChanged;
 use crate::http::limits;
 use crate::mail::{ConfirmEmailChange, EmailChangeRequested, email_signed_url};
 use crate::models::User;
+use crate::notifications::{NotificationKind, queue_if_allowed};
 
 // Keep within bcrypt's 72-byte limit (laravel::hash::MAX_PASSWORD_BYTES).
 const TOKEN_LENGTH: usize = 64;
@@ -73,15 +74,21 @@ pub async fn store(
         .with_name(user.full_name())
         .with_locale(locale);
 
-    mail::to(new_address)
-        .queue(ConfirmEmailChange::new(confirmation_url))
-        .await?;
-    mail::to(old_address)
-        .queue(EmailChangeRequested {
-            first_name: user.first_name.clone(),
-            new_email: form.email,
-        })
-        .await?;
+    queue_if_allowed(&user, NotificationKind::Always, async || {
+        mail::to(new_address)
+            .queue(ConfirmEmailChange::new(confirmation_url))
+            .await
+    })
+    .await?;
+    queue_if_allowed(&user, NotificationKind::Always, async || {
+        mail::to(old_address)
+            .queue(EmailChangeRequested {
+                first_name: user.first_name.clone(),
+                new_email: form.email,
+            })
+            .await
+    })
+    .await?;
 
     Ok(redirect!(edit).with(
         "status",
@@ -115,9 +122,12 @@ pub async fn resend(Authenticated(user): Authenticated<User>) -> laravel::Result
         .with_name(user.full_name())
         .with_locale(lang::locale());
 
-    mail::to(new_address)
-        .queue(ConfirmEmailChange::new(confirmation_url))
-        .await?;
+    queue_if_allowed(&user, NotificationKind::Always, async || {
+        mail::to(new_address)
+            .queue(ConfirmEmailChange::new(confirmation_url))
+            .await
+    })
+    .await?;
 
     Ok(redirect!(edit).with(
         "status",

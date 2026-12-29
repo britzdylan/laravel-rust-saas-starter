@@ -68,6 +68,10 @@ pub fn email_change_confirms() -> Throttle {
     per_minute(6, "email-change-confirm")
 }
 
+pub fn notification_preferences() -> Throttle {
+    per_minute(6, "notification-preferences")
+}
+
 pub fn verification_resends() -> Throttle {
     per_minute(6, "verification-resend")
 }
