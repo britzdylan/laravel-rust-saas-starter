@@ -10,7 +10,13 @@
 //! | `EmailChangeRequested` | `Always` |
 //! | `Welcome` | `Onboarding` |
 //!
-//! Every optional email must call [`queue_if_allowed`] before `mail::to(...).queue(...)`.
+//! Every optional email must call [`queue_if_allowed`] before it queues its notification or email.
+
+pub mod inbox;
+pub mod welcome;
+
+pub use inbox::{Inbox, InboxMessage, InboxNotificationView, NotificationInbox, inbox_for, render};
+pub use welcome::{PasswordChangedNotice, TeamInvited, WelcomeNotice};
 
 use crate::models::{NotificationPreferences, User};
 

@@ -17,6 +17,7 @@ import {
     useSidebar,
 } from '../components/ui/sidebar';
 import { ToastList, ToastPortal, ToastViewport } from '../components/ui/toast';
+import NotificationBell from '../components/NotificationBell';
 import UserMenu from '../components/UserMenu';
 import { useTranslation } from '../lang';
 import type { SharedProps } from '../types';
@@ -112,6 +113,7 @@ export default function AppLayout({ title, children }: Props) {
                 <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 md:px-8">
                     <SidebarTrigger className="-ml-1 md:hidden" />
                     <h1 className="min-w-0 flex-1 truncate font-semibold">{title}</h1>
+                    <NotificationBell />
                     <UserMenu />
                 </header>
 

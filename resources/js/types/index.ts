@@ -14,10 +14,19 @@ export interface User {
 /** English text, with its translation in the language of the request. */
 export type Translations = Record<string, string>;
 
+export interface InboxNotification {
+    id: number;
+    title: string;
+    body: string;
+    url: string;
+    created_at: string;
+}
+
 export interface SharedProps {
     name: string;
     auth: { user: User | null };
     status: string | null;
+    unread_count: number;
     locale: string;
     dir: 'ltr' | 'rtl';
     translations: Translations;
