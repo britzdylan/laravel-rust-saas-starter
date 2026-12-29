@@ -11,6 +11,16 @@ pub struct HandleInertiaRequests;
 impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<User> = request.user().await?;
+        let user = user
+            .map(|user| {
+                let avatar_url = user.avatar_url();
+                let mut value = serde_json::to_value(user)?;
+                if let Some(object) = value.as_object_mut() {
+                    object.insert("avatar_url".to_owned(), json!(avatar_url));
+                }
+                Ok::<_, serde_json::Error>(value)
+            })
+            .transpose()?;
         let props = props! {
             name => laravel::config().app.name.clone(),
             auth => json!({ "user": user }),

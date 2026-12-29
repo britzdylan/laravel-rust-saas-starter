@@ -1,9 +1,10 @@
 use app::mail::{ConfirmEmailChange, ResetYourPassword, VerifyYourEmail};
 use app::models::User;
-use laravel::mail;
+use laravel::http::client::Attachment;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::{mail, storage};
 
 /// Each request comes from its own client, so that only the limit under test can refuse it.
 fn client(number: u8) -> [u8; 4] {
@@ -629,6 +630,88 @@ async fn email_change_requests_and_resends_share_the_email_to_limit(app: Applica
 
     assert_eq!(mail.queued::<ConfirmEmailChange>().len(), 3);
     assert!(User::find_or_fail(other.id).await?.pending_email.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn avatar_updates_are_limited_for_each_user(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+    let other = User::factory().create().await?;
+
+    // 10 requests alternating upload and remove, ending with an avatar stored on disk.
+    for step in 0..10 {
+        if step % 2 == 0 {
+            app.post("/settings/profile/avatar")
+                .acting_as(&user)
+                .from("/settings/profile")
+                .attach("avatar", Attachment::fake_image("photo.png", 16, 16))
+                .await
+                .assert_redirect_to("/settings/profile");
+        } else if step < 9 {
+            app.delete("/settings/profile/avatar")
+                .acting_as(&user)
+                .from("/settings/profile")
+                .await
+                .assert_redirect_to("/settings/profile");
+        } else {
+            app.post("/settings/profile/avatar")
+                .acting_as(&user)
+                .from("/settings/profile")
+                .attach("avatar", Attachment::fake_image("last.png", 16, 16))
+                .await
+                .assert_redirect_to("/settings/profile");
+        }
+    }
+
+    let kept_path = User::find_or_fail(user.id)
+        .await?
+        .avatar_path
+        .expect("avatar_path should be set");
+    disk.assert_exists(&kept_path).await;
+
+    let refused_delete = app
+        .delete("/settings/profile/avatar")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .await;
+    refused_delete.assert_status(429);
+    assert!(refused_delete.header("retry-after").is_some());
+
+    let refused_upload = app
+        .post("/settings/profile/avatar")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .attach("avatar", Attachment::fake_image("blocked.png", 16, 16))
+        .await;
+    refused_upload.assert_status(429);
+    assert!(refused_upload.header("retry-after").is_some());
+
+    assert_eq!(
+        User::find_or_fail(user.id).await?.avatar_path.as_deref(),
+        Some(kept_path.as_str())
+    );
+    disk.assert_exists(&kept_path).await;
+
+    // Another signed-in user is not affected.
+    app.post("/settings/profile/avatar")
+        .acting_as(&other)
+        .from("/settings/profile")
+        .attach("avatar", Attachment::fake_image("other.png", 16, 16))
+        .await
+        .assert_redirect_to("/settings/profile")
+        .assert_session_has("status", "Your avatar has been updated.");
+
+    // After one minute, requests succeed again.
+    app.travel(1.minute());
+    app.post("/settings/profile/avatar")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .attach("avatar", Attachment::fake_image("again.png", 16, 16))
+        .await
+        .assert_redirect_to("/settings/profile")
+        .assert_session_has("status", "Your avatar has been updated.");
 
     Ok(())
 }

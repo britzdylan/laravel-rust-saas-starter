@@ -1,4 +1,6 @@
-use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
+use std::path::Path;
+
+use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken, policy};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
@@ -19,6 +21,8 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    #[serde(skip)]
+    pub avatar_path: Option<String>,
     pub locale: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -27,6 +31,24 @@ pub struct User {
 impl User {
     pub fn full_name(&self) -> String {
         format!("{} {}", self.first_name, self.last_name)
+    }
+
+    pub fn avatar_url(&self) -> Option<String> {
+        let stem = self
+            .avatar_path
+            .as_deref()
+            .and_then(|path| Path::new(path).file_stem()?.to_str())?;
+
+        Some(format!("/users/{}/avatar?v={stem}", self.id))
+    }
+}
+
+pub struct UserPolicy;
+
+#[policy]
+impl UserPolicy {
+    pub fn update_avatar(actor: &User, target: &User) -> bool {
+        actor.id == target.id
     }
 }
 

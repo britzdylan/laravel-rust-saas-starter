@@ -1,10 +1,12 @@
 import { Form, usePage } from '@inertiajs/react';
-import { useId } from 'react';
+import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 
 import Input from '../../components/Input';
+import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
 import { Button } from '../../components/ui/button';
 import { Field, FieldError, FieldLabel } from '../../components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import { Separator } from '../../components/ui/separator';
 import { useTranslation } from '../../lang';
 import SettingsLayout from '../../layouts/SettingsLayout';
 import type { SharedProps } from '../../types';
@@ -53,6 +55,95 @@ function LanguageField({ languages, defaultValue, error }: LanguageFieldProps) {
     );
 }
 
+function AvatarSection() {
+    const { auth } = usePage<SharedProps>().props;
+    const { t } = useTranslation();
+    const user = auth.user;
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        return () => {
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+            }
+        };
+    }, [previewUrl]);
+
+    if (!user) {
+        return null;
+    }
+
+    const avatarSrc = previewUrl ?? user.avatar_url ?? undefined;
+
+    function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+        const file = event.target.files?.[0];
+        setPreviewUrl(file ? URL.createObjectURL(file) : null);
+    }
+
+    function clearSelection() {
+        setPreviewUrl(null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
+    }
+
+    return (
+        <div className="flex flex-col gap-4">
+            <div>
+                <h3 className="text-base font-semibold">{t('Avatar')}</h3>
+                <p className="text-sm text-muted-foreground">{t('JPEG or PNG, up to 1 MB.')}</p>
+            </div>
+
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                <Avatar className="size-16">
+                    {avatarSrc && <AvatarImage src={avatarSrc} alt={t('Profile picture')} />}
+                    <AvatarFallback className="text-lg uppercase">
+                        {user.first_name.charAt(0)}
+                        {user.last_name.charAt(0)}
+                    </AvatarFallback>
+                </Avatar>
+
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                    <Form
+                        action="/settings/profile/avatar"
+                        method="post"
+                        onSuccess={clearSelection}
+                        className="flex flex-col gap-4"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <Input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    name="avatar"
+                                    label={t('Profile picture')}
+                                    accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                                    error={errors.avatar}
+                                    onChange={handleFileChange}
+                                />
+                                <Button type="submit" disabled={processing} className="self-start">
+                                    {t('Upload avatar')}
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+
+                    {user.avatar_url && (
+                        <Form action="/settings/profile/avatar" method="delete" onSuccess={clearSelection}>
+                            {({ processing }) => (
+                                <Button type="submit" variant="outline" disabled={processing}>
+                                    {t('Remove avatar')}
+                                </Button>
+                            )}
+                        </Form>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function Profile() {
     const { auth, locale, languages } = usePage<SharedProps & Props>().props;
     const { t } = useTranslation();
@@ -96,6 +187,10 @@ export default function Profile() {
                     </>
                 )}
             </Form>
+
+            <Separator className="my-2" />
+
+            <AvatarSection />
         </SettingsLayout>
     );
 }

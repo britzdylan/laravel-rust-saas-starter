@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_deletions, appearance, dashboard, email_changes, email_verifications, password_reset_links,
+    account_deletions, appearance, avatars, dashboard, email_changes, email_verifications, password_reset_links,
     password_resets, passwords, profiles, registrations, sessions, welcome,
 };
 use crate::http::limits;
@@ -47,12 +47,20 @@ pub fn routes(route: &mut Router) {
                 .get("/verify-email/{id}/{hash}", email_verifications::show)
                 .middleware(limits::verifications());
 
+            route.get("/users/{user}/avatar", avatars::show);
+
             route.middleware(RequireVerifiedEmail).group(|route| {
                 route.get("/dashboard", dashboard::show);
                 route.redirect("/settings", "/settings/appearance");
                 route.get("/settings/appearance", appearance::show);
                 route.get("/settings/profile", profiles::edit);
                 route.post("/settings/profile", profiles::update);
+                route
+                    .post("/settings/profile/avatar", avatars::store)
+                    .middleware(limits::avatar_updates());
+                route
+                    .delete("/settings/profile/avatar", avatars::destroy)
+                    .middleware(limits::avatar_updates());
                 route.get("/settings/email", email_changes::edit);
                 route
                     .post("/settings/email", email_changes::store)

@@ -14,12 +14,21 @@ use app::mail::{
     Welcome,
 };
 use app::models::User;
+use laravel::http::client::Attachment;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::{lang, mail};
+use laravel::{lang, mail, storage};
 use serde_json::{Value, json};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
+
+/// A valid 1×1 PNG image.
+const PNG: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49,
+    0x44, 0x41, 0x54, 0x78, 0xda, 0x63, 0xfc, 0xcf, 0xc0, 0x50, 0x0f, 0x00, 0x04, 0x85, 0x01, 0x80, 0x84, 0xa9, 0x8c,
+    0x21, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
 
 /// The framework's messages that the forms show.
 const FORM_MESSAGES: &[&str] = &[
@@ -27,8 +36,11 @@ const FORM_MESSAGES: &[&str] = &[
     "The :attribute field confirmation does not match.",
     "These credentials do not match our records.",
     "The :attribute field must be a valid email address.",
+    "The :attribute field must be a file of type: :values.",
+    "The :attribute field must have one of the following extensions: :values.",
     "The :attribute field must not be greater than :max bytes.",
     "The :attribute field must not be greater than :max characters.",
+    "The :attribute field must not be greater than :max kilobytes.",
     "The :attribute field must be at least :min characters.",
     "The :attribute field must contain at least one letter.",
     "The :attribute field must contain at least one uppercase and one lowercase letter.",
@@ -61,6 +73,7 @@ const THROTTLED: &str = "Too many login attempts. Please try again in :seconds s
 
 /// The names of the fields of the forms.
 const FIELDS: &[&str] = &[
+    "avatar",
     "email",
     "current password",
     "first name",
@@ -243,6 +256,23 @@ async fn each_field_error_of_each_form_uses_the_language(app: Application) -> la
         .json(json!({ "email": 5, "password": true, "remember": "maybe" }))
         .await;
     all.extend(messages_of(&field_errors(&wrong_types)));
+
+    // Avatar upload validation messages are web-only (no API endpoint).
+    let _disk = storage::fake("local")?;
+    let avatar_cases = [
+        Attachment::from_data(b"not an image".to_vec(), "fake.jpg"),
+        Attachment::from_data(PNG.to_vec(), "notes.txt"),
+        Attachment::fake("big.png", 1025),
+    ];
+    for file in avatar_cases {
+        let page = app
+            .post("/settings/profile/avatar")
+            .acting_as(&user)
+            .header("accept-language", "de")
+            .attach("avatar", file)
+            .await;
+        all.extend(messages_of(&field_errors(&page)));
+    }
 
     for (field, message) in &all {
         let name = format!("[de] {}", field.replace('_', " "));
@@ -761,6 +791,97 @@ async fn the_profile_page_and_its_errors_use_the_language(app: Application) -> l
     assert_eq!(unchanged.first_name, "Ada");
     assert_eq!(unchanged.last_name, "Lovelace");
     assert_eq!(unchanged.locale, fr_user.locale);
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_avatar_messages_use_the_language(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let user = User::factory()
+        .state(|user, _| user.first_name("Ada").last_name("Lovelace").locale("de"))
+        .create()
+        .await?;
+
+    app.get("/settings/profile")
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_inertia()
+        .component("settings/Profile")
+        .equals("locale", "de")
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Avatar",
+                "JPEG or PNG, up to 1 MB.",
+                "Profile picture",
+                "Upload avatar",
+                "Remove avatar",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    app.post("/settings/profile/avatar")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .header("accept-language", "en")
+        .form([] as [(&str, &str); 0])
+        .await
+        .assert_invalid(&["avatar"])
+        .assert_invalid_messages(&[("avatar", "[de] The [de] avatar field is required.")]);
+
+    app.post("/settings/profile/avatar")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .header("accept-language", "en")
+        .attach("avatar", Attachment::from_data(b"not an image".to_vec(), "fake.jpg"))
+        .await
+        .assert_invalid(&["avatar"])
+        .assert_invalid_messages(&[("avatar", "[de] The [de] avatar field must be a file of type: jpg, png.")]);
+
+    app.post("/settings/profile/avatar")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .header("accept-language", "en")
+        .attach("avatar", Attachment::from_data(PNG.to_vec(), "notes.txt"))
+        .await
+        .assert_invalid(&["avatar"])
+        .assert_invalid_messages(&[(
+            "avatar",
+            "[de] The [de] avatar field must have one of the following extensions: jpg, jpeg, png.",
+        )]);
+
+    app.post("/settings/profile/avatar")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .header("accept-language", "en")
+        .attach("avatar", Attachment::fake("big.png", 1025))
+        .await
+        .assert_invalid(&["avatar"])
+        .assert_invalid_messages(&[(
+            "avatar",
+            "[de] The [de] avatar field must not be greater than 1024 kilobytes.",
+        )]);
+
+    app.post("/settings/profile/avatar")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .header("accept-language", "en")
+        .attach("avatar", Attachment::fake_image("photo.png", 16, 16))
+        .await
+        .assert_redirect_to_route(profiles::edit, ())
+        .assert_session_has("status", "[de] Your avatar has been updated.");
+
+    app.delete("/settings/profile/avatar")
+        .acting_as(&user)
+        .from("/settings/profile")
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to_route(profiles::edit, ())
+        .assert_session_has("status", "[de] Your avatar has been removed.");
 
     Ok(())
 }
