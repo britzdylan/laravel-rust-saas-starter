@@ -52,6 +52,18 @@ pub fn account_deletions() -> Throttle {
     per_minute(6, "account-deletion")
 }
 
+pub fn email_changes() -> Throttle {
+    per_minute(6, "email-change")
+}
+
+pub fn email_change_resends() -> Throttle {
+    per_minute(6, "email-change-resend")
+}
+
+pub fn email_change_confirms() -> Throttle {
+    per_minute(6, "email-change-confirm")
+}
+
 pub fn verification_resends() -> Throttle {
     per_minute(6, "verification-resend")
 }

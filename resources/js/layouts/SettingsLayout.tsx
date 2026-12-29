@@ -19,6 +19,7 @@ export default function SettingsLayout({ title, description, children }: Props) 
     const pages = [
         { href: '/settings/appearance', label: t('Appearance') },
         { href: '/settings/profile', label: t('Profile') },
+        { href: '/settings/email', label: t('Email') },
         { href: '/settings/password', label: t('Password') },
         { href: '/settings/delete-account', label: t('Delete account') },
     ];

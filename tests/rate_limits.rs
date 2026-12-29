@@ -1,4 +1,4 @@
-use app::mail::{ResetYourPassword, VerifyYourEmail};
+use app::mail::{ConfirmEmailChange, ResetYourPassword, VerifyYourEmail};
 use app::models::User;
 use laravel::mail;
 use laravel::rate_limit::TooManyAttempts;
@@ -461,6 +461,174 @@ async fn account_deletions_are_limited_for_each_user(app: Application) -> larave
         .await
         .assert_redirect_to("/login")
         .assert_session_has("status", "Your account has been deleted.");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn email_changes_are_limited_for_each_user(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory()
+        .state(|user, _| user.password("Secret123"))
+        .create()
+        .await?;
+    let other = User::factory()
+        .state(|user, _| user.password("Secret123"))
+        .create()
+        .await?;
+
+    let session = app
+        .post("/login")
+        .form([("email", user.email.as_str()), ("password", "Secret123")])
+        .await;
+    session.assert_redirect();
+
+    for _ in 0..6 {
+        app.post("/settings/email")
+            .with_cookies_from(&session)
+            .from("/settings/email")
+            .form([("email", "ada.new@example.com"), ("current_password", "Wrong12345")])
+            .await
+            .assert_redirect();
+    }
+
+    let refused = app
+        .post("/settings/email")
+        .with_cookies_from(&session)
+        .from("/settings/email")
+        .form([("email", "ada.new@example.com"), ("current_password", "Secret123")])
+        .await;
+    refused.assert_status(429);
+    assert!(refused.header("retry-after").is_some());
+
+    assert!(User::find_or_fail(user.id).await?.pending_email.is_none());
+    mail.assert_nothing_sent();
+
+    let other_session = app
+        .post("/login")
+        .form([("email", other.email.as_str()), ("password", "Secret123")])
+        .await;
+    app.post("/settings/email")
+        .with_cookies_from(&other_session)
+        .from("/settings/email")
+        .form([("email", "other.new@example.com"), ("current_password", "Secret123")])
+        .await
+        .assert_redirect_to("/settings/email")
+        .assert_session_has("status", "We sent a confirmation link to your new email address.");
+
+    app.travel(1.minute());
+    app.post("/settings/email")
+        .with_cookies_from(&session)
+        .from("/settings/email")
+        .form([("email", "ada.new@example.com"), ("current_password", "Secret123")])
+        .await
+        .assert_redirect_to("/settings/email")
+        .assert_session_has("status", "We sent a confirmation link to your new email address.");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn email_change_resends_are_limited_for_each_user(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let other = User::factory().create().await?;
+
+    for _ in 0..6 {
+        app.post("/settings/email/resend")
+            .acting_as(&user)
+            .await
+            .assert_redirect_to("/settings/email");
+    }
+
+    let refused = app.post("/settings/email/resend").acting_as(&user).await;
+    refused.assert_status(429);
+    assert!(refused.header("retry-after").is_some());
+
+    app.post("/settings/email/resend")
+        .acting_as(&other)
+        .await
+        .assert_redirect_to("/settings/email");
+
+    app.travel(1.minute());
+    app.post("/settings/email/resend")
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/settings/email");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn email_change_confirms_are_limited_for_each_user(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let other = User::factory().create().await?;
+    let path = format!("/settings/email/confirm/{}/not-a-token", user.id);
+
+    for _ in 0..6 {
+        app.get(&path)
+            .acting_as(&user)
+            .await
+            .assert_redirect_to("/settings/email");
+    }
+
+    let refused = app.get(&path).acting_as(&user).await;
+    refused.assert_status(429);
+    assert!(refused.header("retry-after").is_some());
+
+    app.get(&path)
+        .acting_as(&other)
+        .await
+        .assert_redirect_to("/settings/email");
+
+    app.travel(1.minute());
+    app.get(&path)
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/settings/email");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn email_change_requests_and_resends_share_the_email_to_limit(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory().state(|u, _| u.password("Secret123")).create().await?;
+    let other = User::factory().state(|u, _| u.password("Secret123")).create().await?;
+
+    app.post("/settings/email")
+        .acting_as(&user)
+        .from("/settings/email")
+        .form([("email", "target@example.com"), ("current_password", "Secret123")])
+        .await
+        .assert_redirect_to("/settings/email")
+        .assert_session_has("status", "We sent a confirmation link to your new email address.");
+
+    let pending = User::find_or_fail(user.id).await?;
+    for _ in 0..2 {
+        app.post("/settings/email/resend")
+            .acting_as(&pending)
+            .await
+            .assert_redirect_to("/settings/email")
+            .assert_session_has("status", "We sent a new confirmation link to your new email address.");
+    }
+
+    let refused_resend = app.post("/settings/email/resend").acting_as(&pending).await;
+    refused_resend.assert_status(429);
+    assert!(refused_resend.header("retry-after").is_some());
+
+    let refused_request = app
+        .post("/settings/email")
+        .acting_as(&other)
+        .from("/settings/email")
+        .form([("email", "TARGET@example.com"), ("current_password", "Secret123")])
+        .await;
+    refused_request.assert_status(429);
+    assert!(refused_request.header("retry-after").is_some());
+
+    forgot_password(&app, "target@example.com", 4).await.assert_status(429);
+
+    assert_eq!(mail.queued::<ConfirmEmailChange>().len(), 3);
+    assert!(User::find_or_fail(other.id).await?.pending_email.is_none());
 
     Ok(())
 }

@@ -4,6 +4,7 @@ export interface User {
     last_name: string;
     email: string;
     email_verified_at: string | null;
+    pending_email: string | null;
     locale: string | null;
     created_at: string;
     updated_at: string;
