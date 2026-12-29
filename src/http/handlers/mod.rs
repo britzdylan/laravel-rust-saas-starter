@@ -2,6 +2,7 @@ pub mod account_deletions;
 pub mod api;
 pub mod appearance;
 pub mod dashboard;
+pub mod email_changes;
 pub mod email_verifications;
 pub mod password_reset_links;
 pub mod password_resets;

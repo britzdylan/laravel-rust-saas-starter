@@ -7,6 +7,7 @@ async fn the_settings_pages_are_behind_sign_in(app: Application) -> laravel::Res
         "/settings",
         "/settings/appearance",
         "/settings/profile",
+        "/settings/email",
         "/settings/password",
         "/settings/delete-account",
     ] {
@@ -18,6 +19,7 @@ async fn the_settings_pages_are_behind_sign_in(app: Application) -> laravel::Res
         "/settings",
         "/settings/appearance",
         "/settings/profile",
+        "/settings/email",
         "/settings/password",
         "/settings/delete-account",
     ] {
@@ -52,6 +54,13 @@ async fn settings_opens_the_first_settings_page(app: Application) -> laravel::Re
         .assert_ok()
         .assert_inertia()
         .component("settings/Profile");
+
+    app.get("/settings/email")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("settings/Email");
 
     app.get("/settings/password")
         .acting_as(&user)

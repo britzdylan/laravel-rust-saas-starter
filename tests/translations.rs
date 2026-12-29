@@ -7,9 +7,12 @@ use std::sync::OnceLock;
 
 use app::actions::account_deletion::{ClosureStep, ClosureSteps};
 use app::http::codes;
-use app::http::handlers::{account_deletions, passwords, profiles};
+use app::http::handlers::{account_deletions, email_changes, passwords, profiles};
 use app::lang::{PAGE_TEXTS, date, money, number};
-use app::mail::{AccountDeleted, PasswordChanged, ResetYourPassword, VerifyYourEmail, Welcome};
+use app::mail::{
+    AccountDeleted, ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, VerifyYourEmail,
+    Welcome,
+};
 use app::models::User;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -449,6 +452,165 @@ async fn the_delete_account_page_and_its_errors_use_the_language(app: Applicatio
         .assert_session_has("status", "[de] Your account has been deleted.");
 
     mail.assert_queued_where::<AccountDeleted>(|sent| sent.subject() == "[de] Your account has been deleted");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_email_change_page_and_emails_use_the_language(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let user = User::factory()
+        .state(|user, _| {
+            user.first_name("Ada")
+                .last_name("Lovelace")
+                .email("ada@example.com")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+
+    let page = app
+        .get("/settings/email")
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await;
+    page.assert_head().title("[de] Email · Laravel");
+    page.assert_inertia()
+        .component("settings/Email")
+        .equals("locale", "de")
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Email",
+                "Change your email address. Your current address stays active until you confirm the new one.",
+                "Current email: :email",
+                "Pending email: :email",
+                "New email",
+                "Current password",
+                "Request email change",
+                "Resend confirmation",
+                "Cancel request",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    let session = app
+        .post("/login")
+        .header("accept-language", "en")
+        .form([("email", user.email.as_str()), ("password", "Secret123")])
+        .await;
+    session.assert_redirect();
+
+    app.post("/settings/email")
+        .with_cookies_from(&session)
+        .from("/settings/email")
+        .header("accept-language", "en")
+        .form([("email", "ada.new@example.com"), ("current_password", "Wrong12345")])
+        .await
+        .assert_invalid(&["current_password"])
+        .assert_invalid_messages(&[("current_password", "[de] The password is incorrect.")]);
+
+    app.post("/settings/email")
+        .with_cookies_from(&session)
+        .from("/settings/email")
+        .header("accept-language", "en")
+        .form([("email", "ada@example.com"), ("current_password", "Secret123")])
+        .await
+        .assert_invalid(&["email"])
+        .assert_invalid_messages(&[(
+            "email",
+            "[de] The new email address must be different from your current email address.",
+        )]);
+
+    app.post("/settings/email")
+        .with_cookies_from(&session)
+        .from("/settings/email")
+        .header("accept-language", "en")
+        .form([("email", "ada.new@example.com"), ("current_password", "Secret123")])
+        .await
+        .assert_redirect_to_route(email_changes::edit, ())
+        .assert_session_has("status", "[de] We sent a confirmation link to your new email address.");
+
+    let name = laravel::config().app.name.clone();
+    let confirm = &mail.queued::<ConfirmEmailChange>()[0];
+    assert_eq!(confirm.subject(), "[de] Confirm your new email address");
+    assert_eq!(untranslated(confirm.html().unwrap(), &name), Vec::<&str>::new());
+
+    let notice = &mail.queued::<EmailChangeRequested>()[0];
+    assert_eq!(notice.subject(), "[de] Email change requested");
+    assert_eq!(untranslated(notice.html().unwrap(), &name), Vec::<&str>::new());
+
+    let link = confirm.mailable().url.clone();
+
+    app.post("/settings/email/resend")
+        .with_cookies_from(&session)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to_route(email_changes::edit, ())
+        .assert_session_has(
+            "status",
+            "[de] We sent a new confirmation link to your new email address.",
+        );
+
+    let resent_link = mail.queued::<ConfirmEmailChange>()[1].mailable().url.clone();
+    assert_ne!(link, resent_link);
+
+    app.delete("/settings/email")
+        .with_cookies_from(&session)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to_route(email_changes::edit, ())
+        .assert_session_has("status", "[de] Your email change request has been cancelled.");
+
+    app.get(&resent_link)
+        .with_cookies_from(&session)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to_route(email_changes::edit, ())
+        .assert_session_has(
+            "status",
+            "[de] That email change link has expired or is invalid. Please request a new one.",
+        );
+
+    app.post("/settings/email")
+        .with_cookies_from(&session)
+        .from("/settings/email")
+        .header("accept-language", "en")
+        .form([("email", "taken.new@example.com"), ("current_password", "Secret123")])
+        .await
+        .assert_redirect_to_route(email_changes::edit, ());
+    let taken_link = mail.queued::<ConfirmEmailChange>()[2].mailable().url.clone();
+    User::factory()
+        .state(|u, _| u.email("taken.new@example.com"))
+        .create()
+        .await?;
+    app.get(&taken_link)
+        .with_cookies_from(&session)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to_route(email_changes::edit, ())
+        .assert_session_has(
+            "status",
+            "[de] That email address is already taken. Please request a different one.",
+        );
+
+    app.post("/settings/email")
+        .with_cookies_from(&session)
+        .from("/settings/email")
+        .header("accept-language", "en")
+        .form([("email", "ada.final@example.com"), ("current_password", "Secret123")])
+        .await
+        .assert_redirect_to_route(email_changes::edit, ());
+    let final_link = mail.queued::<ConfirmEmailChange>()[3].mailable().url.clone();
+    app.get(&final_link)
+        .with_cookies_from(&session)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to_route(email_changes::edit, ())
+        .assert_session_has("status", "[de] Your email address has been changed.");
 
     Ok(())
 }

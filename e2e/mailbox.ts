@@ -35,3 +35,36 @@ export async function emailCountTo(request: APIRequestContext, address: string, 
 
     return messages.length;
 }
+
+/** The HTML of every email with this subject that Mailpit has for the address, once at least `min` arrive. */
+export async function emailsTo(
+    request: APIRequestContext,
+    address: string,
+    subject: string,
+    min = 1,
+): Promise<string[]> {
+    let ids: string[] = [];
+
+    await expect
+        .poll(
+            async () => {
+                const search = await request.get(`${MAILPIT}/search`, {
+                    params: { query: `to:"${address}" subject:"${subject}"` },
+                });
+                const { messages } = (await search.json()) as { messages: { ID: string }[] };
+                ids = messages.map((message) => message.ID);
+
+                return ids.length;
+            },
+            { message: `fewer than ${min} emails "${subject}" to ${address}`, timeout: 30_000 },
+        )
+        .toBeGreaterThanOrEqual(min);
+
+    const bodies: string[] = [];
+    for (const id of ids) {
+        const message = await request.get(`${MAILPIT}/message/${id}`);
+        bodies.push(((await message.json()) as { HTML: string }).HTML);
+    }
+
+    return bodies;
+}

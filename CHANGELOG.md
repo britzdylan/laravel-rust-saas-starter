@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.7.0] - 2026-12-29
+
+### Added
+
+- let a user change the email address in two steps (04b85e1)
+
 ## [0.6.0] - 2026-12-29
 
 ### Added

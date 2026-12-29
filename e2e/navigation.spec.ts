@@ -8,7 +8,9 @@ import {
     expectDashboard,
     expectFitsEachScreen,
     mainNavigation,
+    newAddress,
     signOut,
+    signUp,
 } from './support';
 
 const dashboardLink = (within: Locator) => within.getByRole('link', { name: 'Dashboard', exact: true });
@@ -32,12 +34,19 @@ test('US2.10 a visitor who is not signed in gets the sign-in page', async ({ pag
         '/dashboard',
         '/settings/appearance',
         '/settings/profile',
+        '/settings/email',
         '/settings/password',
         '/settings/delete-account',
     ]) {
         await page.goto(path);
         await expect(page).toHaveURL('/login');
     }
+});
+
+test('US1.3 an unverified user visiting email settings goes to verify-email', async ({ page }) => {
+    await signUp(page, newAddress());
+    await page.goto('/settings/email');
+    await expect(page).toHaveURL('/verify-email');
 });
 
 test('US2 a user moves around with the sidebar and the account menu', async ({ page, request, context }) => {

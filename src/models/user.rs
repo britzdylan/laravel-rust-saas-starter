@@ -12,6 +12,9 @@ pub struct User {
     pub last_name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
+    pub pending_email: Option<String>,
+    #[serde(skip)]
+    pub pending_email_token: Option<String>,
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]

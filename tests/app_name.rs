@@ -1,4 +1,6 @@
-use app::mail::{PasswordChanged, ResetYourPassword, VerifyYourEmail, Welcome};
+use app::mail::{
+    ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, VerifyYourEmail, Welcome,
+};
 use app::models::User;
 use laravel::mail;
 use laravel::testing::prelude::*;
@@ -36,6 +38,11 @@ async fn each_page_title_ends_with_the_application_name(app: Application) -> lar
         .await
         .assert_head()
         .title("Profile · Acme");
+    app.get("/settings/email")
+        .acting_as(&user)
+        .await
+        .assert_head()
+        .title("Email · Acme");
     app.get("/settings/password")
         .acting_as(&user)
         .await
@@ -97,11 +104,20 @@ async fn pages_and_emails_use_the_application_name(app: Application) -> laravel:
     let link = mail.queued::<VerifyYourEmail>()[0].mailable().url.clone();
     app.get(&link).acting_as(&user).await.assert_redirect();
 
+    let verified = User::find_or_fail(user.id).await?;
+    app.post("/settings/email")
+        .acting_as(&verified)
+        .form([("email", "acme.new@example.com"), ("current_password", "NewSecret123")])
+        .await
+        .assert_redirect();
+
     let emails = [
         mail.queued::<ResetYourPassword>()[0].html().map(str::to_owned),
         mail.queued::<PasswordChanged>()[0].html().map(str::to_owned),
         mail.queued::<VerifyYourEmail>()[0].html().map(str::to_owned),
         mail.queued::<Welcome>()[0].html().map(str::to_owned),
+        mail.queued::<ConfirmEmailChange>()[0].html().map(str::to_owned),
+        mail.queued::<EmailChangeRequested>()[0].html().map(str::to_owned),
     ];
 
     for html in emails {

@@ -1,0 +1,7 @@
+{% extends "mail.base" %}
+
+{% block content %}
+    <h1>{{ __("Email change requested") }}</h1>
+    <p>{{ __("Hi :name, a request was made to change the email address on your :app account to :email.", name=first_name, app=app_name, email=new_email) }}</p>
+    <p>{{ __("Your current email address stays active until you confirm the new one. If you didn't make this request, change your password right away and contact support.") }}</p>
+{% endblock %}
