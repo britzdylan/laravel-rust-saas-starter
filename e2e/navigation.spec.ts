@@ -124,8 +124,10 @@ test('US2 a user moves around with the sidebar and the account menu', async ({ p
 
     await test.step('US2.5 the skip link is the first stop of the keyboard', async () => {
         await page.goto('/dashboard');
+        const skipLink = page.getByRole('link', { name: 'Skip to content' });
+        await expect(skipLink).toBeAttached();
         await page.keyboard.press('Tab');
-        await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+        await expect(skipLink).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(page.locator('#content')).toBeFocused();
     });

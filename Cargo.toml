@@ -14,6 +14,7 @@ default-members = [".", "packages/*"]
 name = "app"
 
 [dependencies]
+hmac = "0.13"
 icu_datetime = "2"
 icu_decimal = "2"
 icu_locale_core = "2"
@@ -23,6 +24,7 @@ lettre = { version = "0.11", default-features = false, features = ["smtp-transpo
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "time"] }
 tracing = "0.1"

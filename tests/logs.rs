@@ -59,7 +59,7 @@ async fn a_failed_job_logs_its_name_its_error_and_who_queued_it(app: Application
 
     let failure = lines
         .iter()
-        .find(|line| line["level"] == "error")
+        .find(|line| line["level"] == "error" && line["target"] != "app::listeners::mail")
         .expect("an error line for the failed job");
     assert_eq!(failure["job"]["name"], "laravel.mail.deliver.v1");
     assert_eq!(failure["job"]["attempt"], 3);

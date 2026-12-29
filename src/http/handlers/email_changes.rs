@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use laravel::db;
 use laravel::hash::{self, Password};
 use laravel::head::{self, Head};
@@ -10,13 +12,21 @@ use laravel::str;
 use laravel::url;
 use laravel::validation::invalid;
 
+use crate::config::mail::MailLinks;
 use crate::events::auth::EmailChanged;
 use crate::http::limits;
-use crate::mail::{ConfirmEmailChange, EmailChangeRequested};
+use crate::mail::{ConfirmEmailChange, EmailChangeRequested, email_signed_url};
 use crate::models::User;
 
 // Keep within bcrypt's 72-byte limit (laravel::hash::MAX_PASSWORD_BYTES).
 const TOKEN_LENGTH: usize = 64;
+
+fn confirmation_url(user_id: u64, token: &str) -> laravel::Result<String> {
+    let minutes = laravel::config().section::<MailLinks>().email_change_minutes;
+    let lifetime = Duration::from_secs(minutes.saturating_mul(60));
+
+    email_signed_url(&url::temporary_signed_route(confirm, lifetime, (user_id, token))?)
+}
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -47,7 +57,7 @@ pub async fn store(
 
     let token = str::random(TOKEN_LENGTH);
     let token_hash = hash::make(&token).await?.into_string();
-    let confirmation_url = url::temporary_signed_route(confirm, 2.hours(), (user.id, &token))?;
+    let confirmation_url = confirmation_url(user.id, &token)?;
     let locale = lang::locale();
 
     update!(user {
@@ -100,7 +110,7 @@ pub async fn resend(Authenticated(user): Authenticated<User>) -> laravel::Result
         return Ok(redirect!(edit));
     }
 
-    let confirmation_url = url::temporary_signed_route(confirm, 2.hours(), (user.id, &token))?;
+    let confirmation_url = confirmation_url(user.id, &token)?;
     let new_address = Address::new(&pending_email)
         .with_name(user.full_name())
         .with_locale(lang::locale());
