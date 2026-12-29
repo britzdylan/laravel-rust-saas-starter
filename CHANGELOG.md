@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.8.0] - 2026-12-29
+
+### Added
+
+- **mail:** add dark-mode email layout, APP_URL links, failure logging, and lifecycle_emails claim (3d0c7a7)
+
 ## [0.7.0] - 2026-12-29
 
 ### Added
