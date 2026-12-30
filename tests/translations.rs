@@ -1033,14 +1033,14 @@ async fn the_user_setting_wins_over_the_browser(app: Application) -> laravel::Re
     let german = User::factory().state(|user, _| user.locale("de")).create().await?;
     let unsupported = User::factory().state(|user, _| user.locale("fr")).create().await?;
 
-    app.get("/dashboard")
+    app.get(dashboard_of(&german).await?)
         .acting_as(&german)
         .header("accept-language", "en")
         .await
         .assert_inertia()
         .equals("locale", "de");
 
-    app.get("/dashboard")
+    app.get(dashboard_of(&unsupported).await?)
         .acting_as(&unsupported)
         .header("accept-language", "de")
         .await
@@ -1308,7 +1308,7 @@ async fn status_messages_and_the_error_page_use_the_language(app: Application) -
 async fn a_page_behind_sign_in_gets_the_texts_of_the_parts_in_the_language(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.get("/dashboard")
+    app.get(dashboard_of(&user).await?)
         .acting_as(&user)
         .header("accept-language", "de")
         .await
@@ -1350,7 +1350,7 @@ async fn the_notification_inbox_texts_use_the_language(app: Application) -> lara
         .await?;
     }
 
-    app.get("/dashboard")
+    app.get(dashboard_of(&ada).await?)
         .acting_as(&ada)
         .header("accept-language", "en")
         .await
@@ -1810,4 +1810,14 @@ fn files(directory: &Path) -> Vec<PathBuf> {
             if path.is_dir() { files(&path) } else { vec![path] }
         })
         .collect()
+}
+
+/// The dashboard of the current team of the user.
+async fn dashboard_of(user: &User) -> laravel::Result<String> {
+    let user = User::find_or_fail(user.id).await?;
+    let team_id = user
+        .current_team_id
+        .ok_or_else(|| laravel::Error::msg("the user has no current team"))?;
+
+    Ok(format!("/teams/{team_id}/dashboard"))
 }

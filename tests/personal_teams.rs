@@ -362,7 +362,7 @@ async fn assert_users_can_sign_in(target: &Application, accounts: &Accounts) -> 
     ada_login.assert_redirect_to_route(dashboard::show, ());
 
     target
-        .get("/dashboard")
+        .get(&dashboard_of(target, accounts.ada_id).await?)
         .with_cookies_from(&ada_login)
         .await
         .assert_ok()
@@ -534,4 +534,13 @@ async fn a_failed_backfill_rolls_back_the_teams_migration_and_can_run_again(_app
 
     drop_isolated_database(&name, &admin).await?;
     result
+}
+
+/// The dashboard of the current team of the user.
+async fn dashboard_of(app: &Application, user_id: i64) -> laravel::Result<String> {
+    let team_id = current_team_id(app, user_id)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("the account does not exist"))?;
+
+    Ok(format!("/teams/{team_id}/dashboard"))
 }

@@ -51,7 +51,7 @@ fn urls_of(items: &[Value]) -> Vec<String> {
 async fn the_bell_and_empty_inbox_show_for_a_signed_in_user(app: Application) -> laravel::Result<()> {
     let ada = User::factory().create().await?;
 
-    app.get("/dashboard")
+    app.get(dashboard_of(&ada).await?)
         .acting_as(&ada)
         .await
         .assert_inertia()
@@ -143,7 +143,7 @@ async fn unread_list_shows_only_the_readers_newest_notifications(app: Applicatio
     assert_eq!(items[2]["created_at"], "December 20, 2026");
 
     // The bell's shared prop follows the same count.
-    app.get("/dashboard")
+    app.get(dashboard_of(&ada).await?)
         .acting_as(&ada)
         .await
         .assert_inertia()
@@ -516,4 +516,14 @@ async fn non_object_data_is_ignored_in_the_list_and_count(app: Application) -> l
     assert_eq!(items[0]["title"], "Welcome aboard");
 
     Ok(())
+}
+
+/// The dashboard of the current team of the user.
+async fn dashboard_of(user: &User) -> laravel::Result<String> {
+    let user = User::find_or_fail(user.id).await?;
+    let team_id = user
+        .current_team_id
+        .ok_or_else(|| laravel::Error::msg("the user has no current team"))?;
+
+    Ok(format!("/teams/{team_id}/dashboard"))
 }

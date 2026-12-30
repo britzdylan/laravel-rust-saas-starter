@@ -136,7 +136,7 @@ async fn users_can_change_their_name(app: Application) -> laravel::Result<()> {
     assert_eq!(updated.locale, user.locale);
     assert!(updated.email_verified_at.is_some());
 
-    app.get("/dashboard")
+    app.get(dashboard_of(&user).await?)
         .with_cookies_from(&response)
         .await
         .assert_inertia()
@@ -152,7 +152,7 @@ async fn users_can_change_their_name(app: Application) -> laravel::Result<()> {
         .assert_redirect_to_route(dashboard::show, ())
         .assert_authenticated_as(&updated);
 
-    app.get("/dashboard")
+    app.get(dashboard_of(&user).await?)
         .with_cookies_from(&sign_in)
         .await
         .assert_inertia()
@@ -231,4 +231,14 @@ async fn profile_names_use_the_sign_up_rules(app: Application) -> laravel::Resul
     assert_eq!(unchanged.last_name, "Lovelace");
 
     Ok(())
+}
+
+/// The dashboard of the current team of the user.
+async fn dashboard_of(user: &User) -> laravel::Result<String> {
+    let user = User::find_or_fail(user.id).await?;
+    let team_id = user
+        .current_team_id
+        .ok_or_else(|| laravel::Error::msg("the user has no current team"))?;
+
+    Ok(format!("/teams/{team_id}/dashboard"))
 }

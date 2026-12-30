@@ -77,7 +77,10 @@ async fn users_can_change_their_password(app: Application) -> laravel::Result<()
         .assert_session_has("status", "Your password has been changed.")
         .assert_authenticated_as(&user);
 
-    app.get("/dashboard").with_cookies_from(&response).await.assert_ok();
+    app.get(dashboard_of(&user).await?)
+        .with_cookies_from(&response)
+        .await
+        .assert_ok();
 
     mail.assert_queued_times::<PasswordChanged>(1);
     mail.assert_queued_to::<PasswordChanged>(&user);
@@ -123,7 +126,10 @@ async fn changing_the_password_signs_out_other_sessions(app: Application) -> lar
 
     response.assert_redirect_to_route(passwords::edit, ());
 
-    app.get("/dashboard").with_cookies_from(&response).await.assert_ok();
+    app.get(dashboard_of(&user).await?)
+        .with_cookies_from(&response)
+        .await
+        .assert_ok();
     app.get("/dashboard")
         .with_cookies_from(&second_session)
         .await
@@ -158,8 +164,11 @@ async fn a_wrong_current_password_changes_nothing(app: Application) -> laravel::
         response.assert_session_missing_input(field);
     }
 
-    app.get("/dashboard").with_cookies_from(&response).await.assert_ok();
-    app.get("/dashboard")
+    app.get(dashboard_of(&user).await?)
+        .with_cookies_from(&response)
+        .await
+        .assert_ok();
+    app.get(dashboard_of(&user).await?)
         .with_cookies_from(&second_session)
         .await
         .assert_ok();
@@ -228,4 +237,14 @@ async fn a_weak_new_password_changes_nothing(app: Application) -> laravel::Resul
     expect_password_unchanged(&app, &user).await?;
 
     Ok(())
+}
+
+/// The dashboard of the current team of the user.
+async fn dashboard_of(user: &User) -> laravel::Result<String> {
+    let user = User::find_or_fail(user.id).await?;
+    let team_id = user
+        .current_team_id
+        .ok_or_else(|| laravel::Error::msg("the user has no current team"))?;
+
+    Ok(format!("/teams/{team_id}/dashboard"))
 }

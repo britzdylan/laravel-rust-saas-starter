@@ -7,5 +7,5 @@ mod user;
 pub use lifecycle_email::{LifecycleEmail, Scope};
 pub use notification::InboxNotification;
 pub use notification_preferences::NotificationPreferences;
-pub use team::{Team, TeamFactory, TeamMembership, TeamRole};
+pub use team::{Team, TeamFactory, TeamMembership, TeamPolicy, TeamRole};
 pub use user::{User, UserFactory, UserPolicy};

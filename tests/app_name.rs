@@ -23,7 +23,7 @@ async fn each_page_title_ends_with_the_application_name(app: Application) -> lar
     }
 
     let user = User::factory().create().await?;
-    app.get("/dashboard")
+    app.get(dashboard_of(&user).await?)
         .acting_as(&user)
         .await
         .assert_head()
@@ -132,4 +132,14 @@ async fn pages_and_emails_use_the_application_name(app: Application) -> laravel:
     }
 
     Ok(())
+}
+
+/// The dashboard of the current team of the user.
+async fn dashboard_of(user: &User) -> laravel::Result<String> {
+    let user = User::find_or_fail(user.id).await?;
+    let team_id = user
+        .current_team_id
+        .ok_or_else(|| laravel::Error::msg("the user has no current team"))?;
+
+    Ok(format!("/teams/{team_id}/dashboard"))
 }

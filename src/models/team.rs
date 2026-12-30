@@ -1,3 +1,5 @@
+use laravel::auth::{Access, policy};
+use laravel::db::{self, col};
 use laravel::model::{BelongsToMany, Faker, IntoCreate, create, factory, join_row, joined, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -36,6 +38,51 @@ impl TeamMembership {
 
     pub fn member() -> Self {
         Self { role: TeamRole::Member }
+    }
+}
+
+impl Team {
+    pub async fn role_of(&self, user: &User) -> laravel::Result<Option<TeamRole>> {
+        db::table("team_user")
+            .filter(col("team_id").eq(self.id) & col("user_id").eq(user.id))
+            .value("role")
+            .await
+    }
+}
+
+pub struct TeamPolicy;
+
+#[policy]
+impl TeamPolicy {
+    pub async fn view(user: &User, team: &Team) -> laravel::Result<Access> {
+        Ok(Self::decide(team.role_of(user).await?, false))
+    }
+
+    pub async fn manage_billing(user: &User, team: &Team) -> laravel::Result<Access> {
+        Ok(Self::decide(team.role_of(user).await?, true))
+    }
+
+    pub async fn manage_members(user: &User, team: &Team) -> laravel::Result<Access> {
+        Ok(Self::decide(team.role_of(user).await?, true))
+    }
+
+    pub async fn update(user: &User, team: &Team) -> laravel::Result<Access> {
+        Ok(Self::decide(team.role_of(user).await?, true))
+    }
+
+    pub async fn delete(user: &User, team: &Team) -> laravel::Result<Access> {
+        Ok(Self::decide(team.role_of(user).await?, true))
+    }
+}
+
+impl TeamPolicy {
+    fn decide(role: Option<TeamRole>, owners_only: bool) -> Access {
+        match role {
+            Some(TeamRole::Owner) => Access::allow(),
+            Some(TeamRole::Member) if !owners_only => Access::allow(),
+            Some(TeamRole::Member) => Access::deny_with_status(403),
+            None => Access::deny_as_not_found(),
+        }
     }
 }
 

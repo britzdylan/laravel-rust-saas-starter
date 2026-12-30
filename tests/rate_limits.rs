@@ -301,12 +301,14 @@ async fn each_signed_in_user_has_a_limit(app: Application) -> laravel::Result<()
     let user = User::factory().create().await?;
     let other = User::factory().create().await?;
 
+    let dashboard = dashboard_of(&user).await?;
+
     for _ in 0..60 {
-        app.get("/dashboard").acting_as(&user).await.assert_ok();
+        app.get(&dashboard).acting_as(&user).await.assert_ok();
         app.get("/api/auth/me").acting_as(&user).await.assert_ok();
     }
 
-    app.get("/dashboard").acting_as(&user).await.assert_status(429);
+    app.get(&dashboard).acting_as(&user).await.assert_status(429);
     app.get("/api/auth/me")
         .with_ip(client(1))
         .acting_as(&user)
@@ -315,7 +317,7 @@ async fn each_signed_in_user_has_a_limit(app: Application) -> laravel::Result<()
     app.get("/api/auth/me").acting_as(&other).await.assert_ok();
 
     app.travel(1.minute());
-    app.get("/dashboard").acting_as(&user).await.assert_ok();
+    app.get(&dashboard).acting_as(&user).await.assert_ok();
 
     Ok(())
 }
@@ -714,4 +716,14 @@ async fn avatar_updates_are_limited_for_each_user(app: Application) -> laravel::
         .assert_session_has("status", "Your avatar has been updated.");
 
     Ok(())
+}
+
+/// The dashboard of the current team of the user.
+async fn dashboard_of(user: &User) -> laravel::Result<String> {
+    let user = User::find_or_fail(user.id).await?;
+    let team_id = user
+        .current_team_id
+        .ok_or_else(|| laravel::Error::msg("the user has no current team"))?;
+
+    Ok(format!("/teams/{team_id}/dashboard"))
 }

@@ -23,11 +23,15 @@ import { useTranslation } from '../lang';
 import type { SharedProps } from '../types';
 
 function Navigation() {
-    const { url } = usePage();
+    const { url, props } = usePage<SharedProps>();
+    const { current_team } = props;
     const { t } = useTranslation();
     const { setOpenMobile } = useSidebar();
     const links = [
-        { href: '/dashboard', label: t('Dashboard') },
+        {
+            href: current_team ? `/teams/${current_team.id}/dashboard` : '/dashboard',
+            label: t('Dashboard'),
+        },
         { href: '/settings', label: t('Settings') },
     ];
 

@@ -13,4 +13,5 @@ pub mod profiles;
 pub mod readiness;
 pub mod registrations;
 pub mod sessions;
+pub mod team_dashboards;
 pub mod welcome;
