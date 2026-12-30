@@ -13,8 +13,8 @@ use app::http::codes;
 use app::http::handlers::{account_deletions, email_changes, notification_preferences, passwords, profiles};
 use app::lang::{PAGE_TEXTS, date, money, number};
 use app::mail::{
-    AccountDeleted, ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, TeamInvitation,
-    VerifyYourEmail, Welcome,
+    AccountDeleted, CompleteProfile, ConfirmEmailChange, EmailChangeRequested, GettingStarted, InviteYourTeam,
+    OnboardingCheckIn, PasswordChanged, ResetYourPassword, TeamInvitation, VerifyYourEmail, Welcome,
 };
 use app::models::{Team, User};
 use laravel::http::client::Attachment;
@@ -1651,6 +1651,138 @@ fn untranslated<'a>(html: &'a str, app_name: &str) -> Vec<&'a str> {
         .filter(|text| !["", "&nbsp;", app_name].contains(text))
         .filter(|text| !text.contains("[de]") && !text.starts_with("http"))
         .collect()
+}
+
+fn assert_german_onboarding_email(
+    name: &str,
+    sent: &mail::Email,
+    subject: &str,
+    heading: &str,
+    body: &str,
+    button: &str,
+    app_name: &str,
+) {
+    assert_eq!(sent.subject(), format!("[de] {subject}"), "{name}: subject");
+    let html = sent.html().unwrap_or_else(|| panic!("{name}: missing HTML part"));
+    assert_eq!(
+        untranslated(html, app_name),
+        Vec::<&str>::new(),
+        "{name}: untranslated HTML text"
+    );
+    let text = sent.text().unwrap_or_else(|| panic!("{name}: missing text part"));
+    for expected in [
+        format!("[de] {heading}"),
+        format!("[de] {body}"),
+        format!("[de] {button}"),
+        "[de] All rights reserved.".to_owned(),
+        "[de] Manage email preferences".to_owned(),
+    ] {
+        assert!(html.contains(&expected), "{name}: HTML missing `{expected}`");
+        assert!(text.contains(&expected), "{name}: text missing `{expected}`");
+    }
+}
+
+#[laravel::test(app = with_german)]
+async fn the_onboarding_emails_use_the_reader_language(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let app_name = laravel::config().app.name.clone();
+    let ada = User::factory()
+        .state(|user, _| {
+            user.first_name("Ada")
+                .last_name("Lovelace")
+                .email("ada@example.com")
+                .locale("de")
+        })
+        .create()
+        .await?;
+    let team = {
+        let saved = User::find_or_fail(ada.id).await?;
+        saved
+            .current_team()
+            .await?
+            .ok_or_else(|| laravel::Error::msg("the user has no current team"))?
+            .0
+    };
+
+    app.travel(1.hours());
+    app::console::send_onboarding_emails().await?;
+    let sent = &mail.queued::<GettingStarted>()[0];
+    assert_german_onboarding_email(
+        "GettingStarted",
+        sent,
+        "Getting started",
+        "Getting started",
+        &format!("Hi Ada, your {app_name} account is ready. Open your dashboard to see your team and get started."),
+        "Open your dashboard",
+        &app_name,
+    );
+
+    app.travel(23.hours());
+    app::console::send_onboarding_emails().await?;
+    let sent = &mail.queued::<CompleteProfile>()[0];
+    assert_german_onboarding_email(
+        "CompleteProfile",
+        sent,
+        "Complete your profile",
+        "Complete your profile",
+        "Hi Ada, add a profile picture so your team knows who you are.",
+        "Update your profile",
+        &app_name,
+    );
+
+    app.travel(2.days());
+    app::console::send_onboarding_emails().await?;
+    let sent = &mail.queued::<InviteYourTeam>()[0];
+    assert_german_onboarding_email(
+        "InviteYourTeam",
+        sent,
+        "Invite your team",
+        "Invite your team",
+        &format!(
+            "Hi Ada, you can invite people to {} by email from your team settings.",
+            team.name
+        ),
+        "Open team settings",
+        &app_name,
+    );
+
+    app.travel(4.days());
+    app::console::send_onboarding_emails().await?;
+    let sent = &mail.queued::<OnboardingCheckIn>()[0];
+    assert_german_onboarding_email(
+        "OnboardingCheckIn",
+        sent,
+        "Your first week",
+        "Your first week",
+        &format!("Hi Ada, you have had your {app_name} account for a week. Open your dashboard to see what is new."),
+        "Go to your dashboard",
+        &app_name,
+    );
+
+    let unset = User::factory()
+        .state(|user, _| user.first_name("Ada").last_name("Lovelace").email("unset@example.com"))
+        .create()
+        .await?;
+
+    app.travel(1.hours());
+    app::console::send_onboarding_emails().await?;
+
+    let sent = mail
+        .queued::<GettingStarted>()
+        .into_iter()
+        .find(|sent| sent.has_to(&unset.email))
+        .ok_or_else(|| laravel::Error::msg("missing English GettingStarted email"))?;
+    assert_eq!(sent.subject(), "Getting started");
+    let html = sent.html().unwrap_or_else(|| panic!("missing HTML part"));
+    assert!(
+        html.contains(&format!(
+            "Hi Ada, your {app_name} account is ready. Open your dashboard to see your team and get started."
+        )),
+        "the unset locale user did not get the English body"
+    );
+    assert!(!html.contains("[de] "), "the unset locale user got another language");
+
+    Ok(())
 }
 
 #[laravel::test(app = with_german)]

@@ -1,0 +1,9 @@
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ __("Invite your team") }}</h1>
+    <p>{{ __("Hi :name, you can invite people to :team by email from your team settings.", name=first_name, team=team_name) }}</p>
+
+    {{ mail.button(__("Open team settings"), settings_url) }}
+{% endblock %}

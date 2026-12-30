@@ -214,3 +214,32 @@ pub struct EmailChangeRequested {
     pub first_name: String,
     pub new_email: String,
 }
+
+#[derive(Mailable)]
+#[mail(subject = "Getting started", view = "mail.getting-started")]
+pub struct GettingStarted {
+    pub first_name: String,
+    pub dashboard_url: String,
+}
+
+#[derive(Mailable)]
+#[mail(subject = "Complete your profile", view = "mail.complete-profile")]
+pub struct CompleteProfile {
+    pub first_name: String,
+    pub profile_url: String,
+}
+
+#[derive(Mailable)]
+#[mail(subject = "Invite your team", view = "mail.invite-your-team")]
+pub struct InviteYourTeam {
+    pub first_name: String,
+    pub team_name: String,
+    pub settings_url: String,
+}
+
+#[derive(Mailable)]
+#[mail(subject = "Your first week", view = "mail.onboarding-check-in")]
+pub struct OnboardingCheckIn {
+    pub first_name: String,
+    pub dashboard_url: String,
+}

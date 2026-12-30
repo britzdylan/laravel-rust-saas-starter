@@ -1,0 +1,9 @@
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ __("Getting started") }}</h1>
+    <p>{{ __("Hi :name, your :app account is ready. Open your dashboard to see your team and get started.", name=first_name, app=app_name) }}</p>
+
+    {{ mail.button(__("Open your dashboard"), dashboard_url) }}
+{% endblock %}

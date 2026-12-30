@@ -1,7 +1,7 @@
 use app::http::handlers::{dashboard, email_changes};
 use app::mail::{
-    AccountDeleted, ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, TeamInvitation,
-    VerifyYourEmail, Welcome, email_url,
+    AccountDeleted, CompleteProfile, ConfirmEmailChange, EmailChangeRequested, GettingStarted, InviteYourTeam,
+    OnboardingCheckIn, PasswordChanged, ResetYourPassword, TeamInvitation, VerifyYourEmail, Welcome, email_url,
 };
 use app::models::{Team, User};
 use laravel::mail;
@@ -121,6 +121,8 @@ async fn each_email_renders_with_layout_dark_mode_and_text_part(app: Application
     let verify_url = "https://example.test/verify-email/1/abc?expires=123&signature=sig";
     let reset_url = "https://example.test/reset-password/tok123?email=ada%40example.test";
     let dashboard_url = "https://example.test/dashboard";
+    let profile_url = "https://example.test/settings/profile";
+    let team_settings_url = "https://example.test/teams/7/settings";
     let confirm_url = "https://example.test/settings/email/confirm/tok456?expires=456&signature=sig2";
 
     let verify = mail::render(VerifyYourEmail::new(verify_url.to_owned()))?;
@@ -155,6 +157,79 @@ async fn each_email_renders_with_layout_dark_mode_and_text_part(app: Application
         Some(dashboard_url),
         &app_name,
     );
+
+    let getting_started = mail::render(GettingStarted {
+        first_name: "Ada".to_owned(),
+        dashboard_url: dashboard_url.to_owned(),
+    })?;
+    let getting_started_body =
+        format!("Hi Ada, your {app_name} account is ready. Open your dashboard to see your team and get started.");
+    assert_layout_dark_mode_and_text(
+        "GettingStarted",
+        &getting_started,
+        "Getting started",
+        &getting_started_body,
+        Some(dashboard_url),
+        &app_name,
+    );
+    assert!(getting_started.html().unwrap().contains("Getting started"));
+    assert!(getting_started.html().unwrap().contains("Open your dashboard"));
+    assert!(getting_started.text().unwrap().contains("Getting started"));
+    assert!(getting_started.text().unwrap().contains("Open your dashboard"));
+
+    let complete_profile = mail::render(CompleteProfile {
+        first_name: "Ada".to_owned(),
+        profile_url: profile_url.to_owned(),
+    })?;
+    assert_layout_dark_mode_and_text(
+        "CompleteProfile",
+        &complete_profile,
+        "Complete your profile",
+        "Hi Ada, add a profile picture so your team knows who you are.",
+        Some(profile_url),
+        &app_name,
+    );
+    assert!(complete_profile.html().unwrap().contains("Complete your profile"));
+    assert!(complete_profile.html().unwrap().contains("Update your profile"));
+    assert!(complete_profile.text().unwrap().contains("Complete your profile"));
+    assert!(complete_profile.text().unwrap().contains("Update your profile"));
+
+    let invite_your_team = mail::render(InviteYourTeam {
+        first_name: "Ada".to_owned(),
+        team_name: "Acme".to_owned(),
+        settings_url: team_settings_url.to_owned(),
+    })?;
+    assert_layout_dark_mode_and_text(
+        "InviteYourTeam",
+        &invite_your_team,
+        "Invite your team",
+        "Hi Ada, you can invite people to Acme by email from your team settings.",
+        Some(team_settings_url),
+        &app_name,
+    );
+    assert!(invite_your_team.html().unwrap().contains("Invite your team"));
+    assert!(invite_your_team.html().unwrap().contains("Open team settings"));
+    assert!(invite_your_team.text().unwrap().contains("Invite your team"));
+    assert!(invite_your_team.text().unwrap().contains("Open team settings"));
+
+    let onboarding_check_in = mail::render(OnboardingCheckIn {
+        first_name: "Ada".to_owned(),
+        dashboard_url: dashboard_url.to_owned(),
+    })?;
+    let onboarding_check_in_body =
+        format!("Hi Ada, you have had your {app_name} account for a week. Open your dashboard to see what is new.");
+    assert_layout_dark_mode_and_text(
+        "OnboardingCheckIn",
+        &onboarding_check_in,
+        "Your first week",
+        &onboarding_check_in_body,
+        Some(dashboard_url),
+        &app_name,
+    );
+    assert!(onboarding_check_in.html().unwrap().contains("Your first week"));
+    assert!(onboarding_check_in.html().unwrap().contains("Go to your dashboard"));
+    assert!(onboarding_check_in.text().unwrap().contains("Your first week"));
+    assert!(onboarding_check_in.text().unwrap().contains("Go to your dashboard"));
 
     let password_changed = mail::render(PasswordChanged {
         first_name: "Ada".to_owned(),
