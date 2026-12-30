@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     account_deletions, appearance, avatars, dashboard, email_changes, email_verifications, invitation_responses,
     invitations, notification_preferences, password_reset_links, password_resets, passwords, profiles, registrations,
-    sessions, team_dashboards, team_settings, team_switches, teams, welcome,
+    sessions, team_dashboards, team_members, team_memberships, team_settings, team_switches, teams, welcome,
 };
 use crate::http::limits;
 use crate::http::middleware::team;
@@ -57,6 +57,10 @@ pub fn routes(route: &mut Router) {
                 route.post("/teams", teams::store);
                 route.middleware(team::member).group(|route| {
                     route.get("/teams/{team}/dashboard", team_dashboards::show);
+                    route.get("/teams/{team}/members", team_members::index);
+                    route.patch("/teams/{team}/members/{user}", team_members::update);
+                    route.delete("/teams/{team}/members/{user}", team_members::destroy);
+                    route.delete("/teams/{team}/membership", team_memberships::destroy);
                     route.get("/teams/{team}/settings", team_settings::edit);
                     route.post("/teams/{team}/settings", team_settings::update);
                     route.delete("/teams/{team}/settings", team_settings::destroy);
