@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.14.0] - 2026-12-30
+
+### Added
+
+- **teams:** add the team switcher, create team and team settings (3c24094)
+
 ## [0.13.0] - 2026-12-30
 
 ### Added
