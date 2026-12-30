@@ -20,8 +20,9 @@ Your input is an issue number.
 
 - Make a to-do list from the steps below. Mark each step when it is done.
 - Run one sub-agent at a time. All agents share one working tree.
-- A sub-agent knows only what you give it. Give it the issue number, the spec path, its tasks and the results of earlier agents that it needs. The exception is `tester`, see step 6.
+- A sub-agent knows only what you give it. Give it the issue number, the spec path, its tasks and the results of earlier agents that it needs. The exception is `tester`, see step 7.
 - Only you answer a question that the spec does not answer. Use the recommended answer, tell the agent, and let `story-planner` write the answer into the spec. Do not ask the human while the loop can continue.
+- The loop is red, then green. `tester` writes the failing tests from the spec before any code change. The build makes them pass. A test is never changed to fit the code.
 - Compare the result of each agent with the spec. Send back work that leaves the plan.
 - After each agent, run `git status`. A changed file outside the area of that agent is a failure. `docs/agent-loop.md` has the areas.
 - A guard permits you only commands that read, the checks, and the git and `gh` commands for a commit and a pull request. Put a commit message or a pull request text in single quotes. Do not try to get around the guard.
@@ -39,7 +40,7 @@ Your input is an issue number.
 Do this before each issue, with the `checking-framework-version` skill.
 
 - `up-to-date`: continue.
-- `upgrade`: `backend` upgrades with the `upgrading-laravel-rust` skill. `tester` fixes tests that the upgrade breaks. Run the checks of step 8. Commit the upgrade alone. Then continue.
+- `upgrade`: `backend` upgrades with the `upgrading-laravel-rust` skill. `tester` fixes tests that the upgrade breaks. Run the checks of step 9. Commit the upgrade alone. Then continue.
 - `blocked`: stay on the current version. Say it in the pull request.
 
 ### 3. Plan
@@ -55,26 +56,35 @@ Do this before each issue, with the `checking-framework-version` skill.
 3. Send a spec with a fault back to `story-planner`.
 4. For each open question of the spec, use the recommended answer, and let `story-planner` write the answers into it.
 
-### 4. Build
+### 4. Red
+
+1. Give `tester` the issue number and the spec path, and nothing about the code changes. The tests come from the test plan of the spec.
+2. Do not run `backend`, `frontend` or `translator` before `tester` reports the new tests red.
+3. A test is red when it runs and fails because the new behaviour is missing.
+4. Send back to `tester` a test that passes before the code exists, a test that does not compile, and a case of the test plan without a red test.
+5. When the spec has a fault, send it to `story-planner`.
+
+### 5. Build
 
 1. `backend`, when the spec has backend tasks.
 2. `frontend`, when the spec has frontend tasks. Give it the contract that `backend` reports.
+3. The build agents make the red tests pass. They do not edit a test.
 
-### 5. Translate
+### 6. Translate
 
 Run `translator`. When it reports fixed text in the code, send that to the agent that owns the file, then run `translator` again.
 
-### 6. Test
+### 7. Green
 
-Give `tester` the issue number and the spec path, and nothing about what the other agents changed. The tests come from the plan.
+Give `tester` the issue number and the spec path, and nothing about what the other agents changed.
 
-The tester reports each failure with the agent that must fix it. Send the failure to that agent, then run `tester` again.
+The tester runs the tests and reports each remaining failure with the agent that must fix it. Send the failure to that agent, then run `tester` again.
 
-### 7. Review
+### 8. Review
 
 Run `reviewer` with the spec path. Send each finding to the agent that owns the file. After a change of code, run `translator` when a text changed, then `tester` and `reviewer` again.
 
-### 8. Check
+### 9. Check
 
 All of these must pass:
 
@@ -86,18 +96,3 @@ npm run types:check
 npm run check
 npm run build
 npm run test:e2e
-```
-
-CI is off, so these runs are the only check.
-
-### 9. Pull request
-
-1. Commit the change with a conventional message.
-2. Run `npm run release`. It updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`. Commit the result as `chore(release): <version>`.
-3. Push the branch.
-4. Open a pull request with `Closes #<number>`. Give the summary, the path of the spec, the package decision, the framework version, the result of each check, and what was not tested.
-5. Do not merge.
-
-## When to stop
-
-When the same failure or finding stays after 3 rounds, stop and tell the human. Do not open a pull request with a check that fails.
