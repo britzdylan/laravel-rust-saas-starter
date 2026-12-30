@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.12.1] - 2026-12-30
+
+### Fixed
+
+- update orchestrator documentation for clarity and accuracy (cfdd54f)
+
 ## [0.12.0] - 2026-12-30
 
 ### Added
