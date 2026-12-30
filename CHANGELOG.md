@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.12.0] - 2026-12-30
+
+### Added
+
+- **teams:** add personal teams for sign-up and existing users (330511e)
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

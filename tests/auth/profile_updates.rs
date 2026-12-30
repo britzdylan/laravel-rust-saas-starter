@@ -1,5 +1,6 @@
 use app::http::handlers::{dashboard, profiles};
 use app::models::User;
+use laravel::db;
 use laravel::testing::prelude::*;
 
 const OLD_PASSWORD: &str = "Secret123";
@@ -9,6 +10,70 @@ async fn ada() -> laravel::Result<User> {
         .state(|user, _| user.first_name("Ada").last_name("Lovelace").password(OLD_PASSWORD))
         .create()
         .await
+}
+
+#[derive(Debug, PartialEq, db::FromRow)]
+struct TeamLink {
+    team_id: u64,
+    name: String,
+    personal: bool,
+    role: String,
+}
+
+async fn team_links(user_id: u64) -> laravel::Result<Vec<TeamLink>> {
+    db::query!(
+        "SELECT t.id AS team_id, t.name, t.personal, tu.role::text AS role \
+         FROM teams t JOIN team_user tu ON tu.team_id = t.id \
+         WHERE tu.user_id = {user_id} ORDER BY t.id"
+    )
+    .select_as::<TeamLink>()
+    .await
+}
+
+#[laravel::test]
+async fn changing_the_profile_name_keeps_the_personal_team_name(app: Application) -> laravel::Result<()> {
+    let user = User::factory()
+        .state(|user, _| user.first_name("Ada").last_name("Lovelace").password(OLD_PASSWORD))
+        .create()
+        .await?;
+    let links_before = team_links(user.id).await?;
+    assert_eq!(links_before.len(), 1);
+    assert_eq!(links_before[0].name, "Ada Lovelace");
+    let saved_before = User::find_or_fail(user.id).await?;
+    assert_eq!(saved_before.current_team_id, Some(links_before[0].team_id));
+
+    let session = app
+        .post("/login")
+        .form([("email", user.email.as_str()), ("password", OLD_PASSWORD)])
+        .await;
+    session.assert_redirect_to_route(dashboard::show, ());
+
+    let response = app
+        .post("/settings/profile")
+        .with_cookies_from(&session)
+        .from("/settings/profile")
+        .form([("first_name", "Ada"), ("last_name", "Byron")])
+        .await;
+
+    response
+        .assert_redirect_to_route(profiles::edit, ())
+        .assert_session_has("status", "Your profile has been saved.")
+        .assert_authenticated_as(&user);
+
+    let updated = User::find_or_fail(user.id).await?;
+    assert_eq!(updated.first_name, "Ada");
+    assert_eq!(updated.last_name, "Byron");
+
+    let links_after = team_links(user.id).await?;
+    assert_eq!(links_after, links_before);
+    assert_eq!(links_after[0].name, "Ada Lovelace");
+    assert_eq!(links_after[0].role, "owner");
+    assert!(links_after[0].personal);
+    assert_eq!(updated.current_team_id, Some(links_before[0].team_id));
+    assert_eq!(db::table("teams").count().await?, 1);
+    assert_eq!(db::table("team_user").count().await?, 1);
+
+    Ok(())
 }
 
 #[laravel::test]

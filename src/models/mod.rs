@@ -1,9 +1,11 @@
 mod lifecycle_email;
 mod notification;
 mod notification_preferences;
+mod team;
 mod user;
 
 pub use lifecycle_email::{LifecycleEmail, Scope};
 pub use notification::InboxNotification;
 pub use notification_preferences::NotificationPreferences;
+pub use team::{Team, TeamFactory, TeamMembership, TeamRole};
 pub use user::{User, UserFactory, UserPolicy};
