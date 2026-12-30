@@ -48,7 +48,7 @@ export async function createAccount(page: Page, request: APIRequestContext): Pro
 }
 
 export async function expectDashboard(page: Page): Promise<void> {
-    await expect(page).toHaveURL('/dashboard');
+    await expect(page).toHaveURL(/\/teams\/\d+\/dashboard$/);
     await expect(page.getByRole('heading', { name: 'Hello, :name'.replace(':name', 'Ada') })).toBeVisible();
 }
 

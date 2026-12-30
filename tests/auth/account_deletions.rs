@@ -207,7 +207,10 @@ async fn a_failed_closure_step_keeps_the_account(app: Application) -> laravel::R
     assert_eq!(count_rows("sessions", user.id).await?, 1);
     assert_eq!(count_rows("personal_access_tokens", user.id).await?, 1);
     disk.assert_exists(&avatar(user.id)).await;
-    app.get("/dashboard").with_cookies_from(&session).await.assert_ok();
+    app.get(dashboard_of(&user).await?)
+        .with_cookies_from(&session)
+        .await
+        .assert_ok();
     mail.assert_nothing_sent();
 
     log_in(&app, &user, PASSWORD)
@@ -249,8 +252,11 @@ async fn a_wrong_password_deletes_nothing(app: Application) -> laravel::Result<(
     assert_eq!(count_rows("sessions", user.id).await?, 1);
     assert_eq!(count_rows("personal_access_tokens", user.id).await?, 1);
     disk.assert_exists(&avatar(user.id)).await;
-    app.get("/dashboard").with_cookies_from(&response).await.assert_ok();
-    app.get("/dashboard")
+    app.get(dashboard_of(&user).await?)
+        .with_cookies_from(&response)
+        .await
+        .assert_ok();
+    app.get(dashboard_of(&user).await?)
         .with_cookies_from(&second_session)
         .await
         .assert_ok();
@@ -296,4 +302,14 @@ async fn an_empty_password_deletes_nothing(app: Application) -> laravel::Result<
     mail.assert_nothing_sent();
 
     Ok(())
+}
+
+/// The dashboard of the current team of the user.
+async fn dashboard_of(user: &User) -> laravel::Result<String> {
+    let user = User::find_or_fail(user.id).await?;
+    let team_id = user
+        .current_team_id
+        .ok_or_else(|| laravel::Error::msg("the user has no current team"))?;
+
+    Ok(format!("/teams/{team_id}/dashboard"))
 }

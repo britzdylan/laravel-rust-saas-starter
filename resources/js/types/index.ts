@@ -22,9 +22,32 @@ export interface InboxNotification {
     created_at: string;
 }
 
+export type TeamRole = 'owner' | 'member';
+
+export interface TeamSummary {
+    id: number;
+    name: string;
+    role: TeamRole;
+}
+
+export interface CurrentTeam extends TeamSummary {
+    personal: boolean;
+}
+
+export interface TeamPermissions {
+    view: boolean;
+    manage_billing: boolean;
+    manage_members: boolean;
+    update: boolean;
+    delete: boolean;
+}
+
 export interface SharedProps {
     name: string;
     auth: { user: User | null };
+    current_team: CurrentTeam | null;
+    teams: TeamSummary[];
+    team_permissions: TeamPermissions;
     status: string | null;
     unread_count: number;
     locale: string;

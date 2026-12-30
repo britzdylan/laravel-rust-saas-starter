@@ -5,8 +5,8 @@ use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken, policy};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{
-    __Has, BelongsTo, BelongsToMany, Factory, Faker, ForMorph, ForParent, IntoChildren, IntoCreate, IntoMorphParent,
-    IntoParent, JoinItem, Many, Model, Morph, Variant, create, joined, model, update,
+    __Has, BelongsToMany, Factory, Faker, ForMorph, ForParent, IntoChildren, IntoCreate, IntoMorphParent, IntoParent,
+    JoinItem, Many, Model, Morph, Variant, create, joined, model, update,
 };
 use laravel::time::Timestamp;
 
@@ -35,8 +35,6 @@ pub struct User {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
-    #[belongs_to]
-    pub current_team: BelongsTo<Option<Team>>,
     #[belongs_to_many]
     pub teams: BelongsToMany<Team, TeamMembership>,
 }
@@ -53,6 +51,32 @@ impl User {
             .and_then(|path| Path::new(path).file_stem()?.to_str())?;
 
         Some(format!("/users/{}/avatar?v={stem}", self.id))
+    }
+
+    pub async fn current_team(&self) -> laravel::Result<Option<(Team, TeamRole)>> {
+        if let Some(team_id) = self.current_team_id
+            && let Some(team) = Team::find(team_id).await?
+            && let Some(role) = team.role_of(self).await?
+        {
+            return Ok(Some((team, role)));
+        }
+
+        let Some(team) = self
+            .teams()
+            .query()
+            .filter(Team::personal.eq(true))
+            .order_by(Team::id)
+            .first()
+            .await?
+        else {
+            return Ok(None);
+        };
+
+        let Some(role) = team.role_of(self).await? else {
+            return Ok(None);
+        };
+
+        Ok(Some((team, role)))
     }
 
     pub fn factory() -> UserFactory {

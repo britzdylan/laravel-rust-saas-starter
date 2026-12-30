@@ -396,8 +396,8 @@ async fn users_without_an_avatar_have_no_avatar_url(app: Application) -> laravel
     let _disk = storage::fake("local")?;
     let user = ada().await?;
 
-    for path in ["/settings/profile", "/dashboard"] {
-        app.get(path)
+    for path in ["/settings/profile".to_owned(), dashboard_of(&user).await?] {
+        app.get(&path)
             .acting_as(&user)
             .await
             .assert_ok()
@@ -719,4 +719,14 @@ async fn deleting_the_account_deletes_the_uploaded_avatar(app: Application) -> l
     disk.assert_missing(&path).await;
 
     Ok(())
+}
+
+/// The dashboard of the current team of the user.
+async fn dashboard_of(user: &User) -> laravel::Result<String> {
+    let user = User::find_or_fail(user.id).await?;
+    let team_id = user
+        .current_team_id
+        .ok_or_else(|| laravel::Error::msg("the user has no current team"))?;
+
+    Ok(format!("/teams/{team_id}/dashboard"))
 }

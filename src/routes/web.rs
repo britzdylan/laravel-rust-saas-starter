@@ -3,9 +3,10 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_deletions, appearance, avatars, dashboard, email_changes, email_verifications, notification_preferences,
-    password_reset_links, password_resets, passwords, profiles, registrations, sessions, welcome,
+    password_reset_links, password_resets, passwords, profiles, registrations, sessions, team_dashboards, welcome,
 };
 use crate::http::limits;
+use crate::http::middleware::team;
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -51,6 +52,9 @@ pub fn routes(route: &mut Router) {
 
             route.middleware(RequireVerifiedEmail).group(|route| {
                 route.get("/dashboard", dashboard::show);
+                route.middleware(team::member).group(|route| {
+                    route.get("/teams/{team}/dashboard", team_dashboards::show);
+                });
                 route.redirect("/settings", "/settings/appearance");
                 route.get("/settings/appearance", appearance::show);
                 route.get("/settings/profile", profiles::edit);

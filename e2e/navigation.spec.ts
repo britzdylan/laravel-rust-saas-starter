@@ -120,7 +120,7 @@ test('US2 a user moves around with the sidebar and the account menu', async ({ p
             expect(await navigation.boundingBox(), shortcut).toEqual(before);
         }
 
-        await expect(page).toHaveURL('/dashboard');
+        await expect(page).toHaveURL(/\/teams\/\d+\/dashboard$/);
     });
 
     await test.step('US2.5 the skip link is the first stop of the keyboard', async () => {
