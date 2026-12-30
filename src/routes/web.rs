@@ -2,9 +2,9 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_deletions, appearance, avatars, dashboard, email_changes, email_verifications, notification_preferences,
-    password_reset_links, password_resets, passwords, profiles, registrations, sessions, team_dashboards,
-    team_settings, team_switches, teams, welcome,
+    account_deletions, appearance, avatars, dashboard, email_changes, email_verifications, invitation_responses,
+    invitations, notification_preferences, password_reset_links, password_resets, passwords, profiles, registrations,
+    sessions, team_dashboards, team_settings, team_switches, teams, welcome,
 };
 use crate::http::limits;
 use crate::http::middleware::team;
@@ -61,7 +61,20 @@ pub fn routes(route: &mut Router) {
                     route.post("/teams/{team}/settings", team_settings::update);
                     route.delete("/teams/{team}/settings", team_settings::destroy);
                     route.post("/teams/{team}/switch", team_switches::store);
+                    route
+                        .post("/teams/{team}/invitations", invitations::store)
+                        .middleware(limits::invitations());
+                    route
+                        .post("/teams/{team}/invitations/{invitation}/resend", invitations::resend)
+                        .middleware(limits::invitation_resends());
+                    route.delete("/teams/{team}/invitations/{invitation}", invitations::destroy);
                 });
+                route.get("/invitations/{invitation}/{token}", invitation_responses::show);
+                route.post("/invitations/{invitation}/{token}/accept", invitation_responses::accept);
+                route.post(
+                    "/invitations/{invitation}/{token}/decline",
+                    invitation_responses::decline,
+                );
                 route.redirect("/settings", "/settings/appearance");
                 route.get("/settings/appearance", appearance::show);
                 route.get("/settings/profile", profiles::edit);

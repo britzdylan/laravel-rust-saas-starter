@@ -20,6 +20,7 @@ import { PASSWORD, accountMenu, newAddress, signUp, verify } from './support';
 
 const PASSWORD_HASH = '$2a$04$s3xb.uFVJc9lj3MYbIatyOKXh2g/vC5tPdmGW4FUZxJFSNBrL3Uti';
 const TEAMS_MIGRATION = '2026_12_30_000003_create_teams_table';
+const INVITATIONS_MIGRATION = '2026_12_30_000004_create_invitations_table';
 
 async function expectFieldError(page: Page, control: Locator, message: string): Promise<void> {
     const error = page.getByText(message, { exact: true });
@@ -99,9 +100,13 @@ function preparePreTeams(prefix: string): Fixture {
     expect(migrated.status, migrated.stderr).toBe(0);
 
     executeSql(url, 'ALTER TABLE users DROP COLUMN current_team_id');
+    executeSql(url, 'DROP TABLE invitations');
     executeSql(url, 'DROP TABLE team_user');
     executeSql(url, 'DROP TABLE teams');
-    executeSql(url, `DELETE FROM migrations WHERE migration = ${sqlString(TEAMS_MIGRATION)}`);
+    executeSql(
+        url,
+        `DELETE FROM migrations WHERE migration IN (${sqlString(TEAMS_MIGRATION)}, ${sqlString(INVITATIONS_MIGRATION)})`,
+    );
 
     const suffix = randomUUID().replaceAll('-', '').slice(0, 8);
     const adaEmail = `ada-${suffix}@example.test`;
@@ -500,7 +505,7 @@ test('US2 existing customers keep their accounts and get personal teams', async 
             expect(
                 scalarInt(
                     fixture.url,
-                    "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('teams', 'team_user')",
+                    "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('teams', 'team_user', 'invitations')",
                 ),
             ).toBe(0);
             expect(
@@ -512,7 +517,7 @@ test('US2 existing customers keep their accounts and get personal teams', async 
             expect(
                 scalarInt(
                     fixture.url,
-                    `SELECT COUNT(*) FROM migrations WHERE migration = ${sqlString(TEAMS_MIGRATION)}`,
+                    `SELECT COUNT(*) FROM migrations WHERE migration IN (${sqlString(TEAMS_MIGRATION)}, ${sqlString(INVITATIONS_MIGRATION)})`,
                 ),
             ).toBe(0);
             expect(scalarInt(fixture.url, 'SELECT COUNT(*) FROM users')).toBe(2);

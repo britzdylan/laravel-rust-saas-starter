@@ -8,6 +8,7 @@
 //! | `AccountDeleted` | `Always` |
 //! | `ConfirmEmailChange` | `Always` |
 //! | `EmailChangeRequested` | `Always` |
+//! | `TeamInvitation` | `Always` |
 //! | `Welcome` | `Onboarding` |
 //!
 //! Every optional email must call [`queue_if_allowed`] before it queues its notification or email.

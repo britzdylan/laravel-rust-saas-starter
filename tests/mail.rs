@@ -1,9 +1,9 @@
 use app::http::handlers::{dashboard, email_changes};
 use app::mail::{
-    AccountDeleted, ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, VerifyYourEmail,
-    Welcome, email_url,
+    AccountDeleted, ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, TeamInvitation,
+    VerifyYourEmail, Welcome, email_url,
 };
-use app::models::User;
+use app::models::{Team, User};
 use laravel::mail;
 use laravel::testing::prelude::*;
 
@@ -17,12 +17,29 @@ fn custom_expiry_app() -> Application {
             ("MAIL_VERIFICATION_LINK_MINUTES", "15"),
             ("MAIL_RESET_LINK_MINUTES", "30"),
             ("MAIL_EMAIL_CHANGE_LINK_MINUTES", "45"),
+            ("MAIL_INVITATION_LINK_DAYS", "2"),
         ])
         .create()
 }
 
 fn app_url_app() -> Application {
     app::testing::configure().with_envs([("APP_URL", ORIGIN)]).create()
+}
+
+async fn send_invitation(app: &Application) -> laravel::Result<()> {
+    let owner = User::factory()
+        .state(|user, _| user.email("owner@example.com").password("Secret123"))
+        .create()
+        .await?;
+    let team = Team::factory().named("Acme").owner(&owner).create().await?;
+
+    app.post(format!("/teams/{}/invitations", team.id))
+        .acting_as(&owner)
+        .form([("email", "invitee@example.com")])
+        .await
+        .assert_redirect_to(format!("/teams/{}/settings", team.id));
+
+    Ok(())
 }
 
 fn assert_layout_dark_mode_and_text(
@@ -98,7 +115,8 @@ fn assert_layout_dark_mode_and_text(
 }
 
 #[laravel::test]
-async fn each_email_renders_with_layout_dark_mode_and_text_part(_app: Application) -> laravel::Result<()> {
+async fn each_email_renders_with_layout_dark_mode_and_text_part(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
     let app_name = laravel::config().app.name.clone();
     let verify_url = "https://example.test/verify-email/1/abc?expires=123&signature=sig";
     let reset_url = "https://example.test/reset-password/tok123?email=ada%40example.test";
@@ -191,11 +209,47 @@ async fn each_email_renders_with_layout_dark_mode_and_text_part(_app: Applicatio
         &app_name,
     );
 
+    send_invitation(&app).await?;
+    mail.assert_queued_times::<TeamInvitation>(1);
+    assert!(
+        mail.sent::<TeamInvitation>().is_empty(),
+        "TeamInvitation was sent synchronously"
+    );
+    let invitation = &mail.queued::<TeamInvitation>()[0];
+    assert!(invitation.has_to("invitee@example.com"));
+    assert_eq!(invitation.mailable().team_name, "Acme");
+    assert_eq!(invitation.mailable().days, 7);
+    let invitation_url = invitation.mailable().url.clone();
+    mail.assert_queued_where::<TeamInvitation>(|sent| {
+        sent.has_to("invitee@example.com")
+            && sent.subject() == "You're invited to join a team"
+            && sent.mailable().team_name == "Acme"
+            && sent.mailable().days == 7
+            && sent.mailable().url == invitation_url
+    });
+    assert_layout_dark_mode_and_text(
+        "TeamInvitation",
+        invitation,
+        "You're invited to join a team",
+        "You have been invited to join Acme.",
+        Some(&invitation_url),
+        &app_name,
+    );
+    let invitation_html = invitation.html().unwrap();
+    assert!(invitation_html.contains("Join Acme"));
+    assert!(invitation_html.contains("Accept invitation"));
+    assert!(invitation_html.contains("This link expires in 7 days."));
+    let invitation_text = invitation.text().unwrap();
+    assert!(invitation_text.contains("Accept invitation"));
+    assert!(invitation_text.contains("This link expires in 7 days."));
+    assert!(invitation_text.contains("If the button doesn't work, paste this URL into your browser:"));
+
     Ok(())
 }
 
 #[laravel::test]
-async fn expiry_text_uses_configuration_values(_app: Application) -> laravel::Result<()> {
+async fn expiry_text_uses_configuration_values(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
     let verify = VerifyYourEmail::new("https://example.test/verify".to_owned());
     assert_eq!(verify.minutes, 60);
     let rendered = mail::render(verify)?;
@@ -214,11 +268,23 @@ async fn expiry_text_uses_configuration_values(_app: Application) -> laravel::Re
     assert!(rendered.html().unwrap().contains("120 minutes"));
     assert!(rendered.text().unwrap().contains("120 minutes"));
 
+    send_invitation(&app).await?;
+    mail.assert_queued_times::<TeamInvitation>(1);
+    assert!(
+        mail.sent::<TeamInvitation>().is_empty(),
+        "TeamInvitation was sent synchronously"
+    );
+    let invitation = &mail.queued::<TeamInvitation>()[0];
+    assert_eq!(invitation.mailable().days, 7);
+    assert!(invitation.html().unwrap().contains("7 days"));
+    assert!(invitation.text().unwrap().contains("7 days"));
+
     Ok(())
 }
 
 #[laravel::test(app = custom_expiry_app)]
-async fn custom_expiry_configuration_updates_email_text(_app: Application) -> laravel::Result<()> {
+async fn custom_expiry_configuration_updates_email_text(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
     let verify = VerifyYourEmail::new("https://example.test/verify".to_owned());
     assert_eq!(verify.minutes, 15);
     let rendered = mail::render(verify)?;
@@ -242,6 +308,19 @@ async fn custom_expiry_configuration_updates_email_text(_app: Application) -> la
     assert!(rendered.text().unwrap().contains("45 minutes"));
     assert!(!rendered.html().unwrap().contains("120 minutes"));
     assert!(!rendered.text().unwrap().contains("120 minutes"));
+
+    send_invitation(&app).await?;
+    mail.assert_queued_times::<TeamInvitation>(1);
+    assert!(
+        mail.sent::<TeamInvitation>().is_empty(),
+        "TeamInvitation was sent synchronously"
+    );
+    let invitation = &mail.queued::<TeamInvitation>()[0];
+    assert_eq!(invitation.mailable().days, 2);
+    assert!(invitation.html().unwrap().contains("2 days"));
+    assert!(invitation.text().unwrap().contains("2 days"));
+    assert!(!invitation.html().unwrap().contains("7 days"));
+    assert!(!invitation.text().unwrap().contains("7 days"));
 
     Ok(())
 }
@@ -419,6 +498,26 @@ async fn email_links_ignore_request_host_header(app: Application) -> laravel::Re
         .assert_session_has("status", "Your email address has been changed.");
 
     assert_eq!(User::find_or_fail(verified.id).await?.email, "ada.new@example.com");
+
+    // 7. Invitation send with spoofed Host -> TeamInvitation.
+    let changed = User::find_or_fail(verified.id).await?;
+    let acme = Team::factory().named("Acme").owner(&changed).create().await?;
+    app.post(format!("/teams/{}/invitations", acme.id))
+        .acting_as(&changed)
+        .header("host", EVIL_HOST)
+        .form([("email", "invitee@example.com")])
+        .await
+        .assert_redirect_to(format!("/teams/{}/settings", acme.id));
+
+    mail.assert_queued_times::<TeamInvitation>(1);
+    assert!(
+        mail.sent::<TeamInvitation>().is_empty(),
+        "TeamInvitation was sent synchronously"
+    );
+    let invitation = &mail.queued::<TeamInvitation>()[0];
+    assert!(invitation.has_to("invitee@example.com"));
+    let invitation_url = invitation.mailable().url.clone();
+    assert_origin_only(&invitation_url, invitation.html(), invitation.text(), "/invitations/");
 
     Ok(())
 }
