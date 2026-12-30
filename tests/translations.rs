@@ -521,6 +521,44 @@ async fn the_delete_account_page_and_its_errors_use_the_language(app: Applicatio
 }
 
 #[laravel::test(app = with_german)]
+async fn the_only_owner_account_deletion_error_uses_the_language(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let ada = User::factory()
+        .state(|user, _| {
+            user.first_name("Ada")
+                .last_name("Lovelace")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+    let grace = User::factory()
+        .state(|user, _| user.first_name("Grace").last_name("Hopper").locale("en"))
+        .create()
+        .await?;
+    let _acme = Team::factory()
+        .named("Acme")
+        .owner(&ada)
+        .member(&grace)
+        .create()
+        .await?;
+
+    app.post("/settings/delete-account")
+        .acting_as(&ada)
+        .from("/settings/delete-account")
+        .header("accept-language", "en")
+        .form([("current_password", "Secret123")])
+        .await
+        .assert_redirect_to_route(account_deletions::edit, ())
+        .assert_session_has(
+            "status",
+            "[de] You are the only owner of a team with other members. Add another owner or delete the team before you delete your account.",
+        );
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
 async fn the_email_change_page_and_emails_use_the_language(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let user = User::factory()
