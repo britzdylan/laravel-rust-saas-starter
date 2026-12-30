@@ -9,6 +9,7 @@ pub mod mail;
 pub mod models;
 pub mod notifications;
 pub mod routes;
+pub mod safe_http;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
 mod smtp;
