@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.16.0] - 2026-12-30
+
+### Added
+
+- **teams:** add team member management (b4e16a4)
+
 ## [0.15.0] - 2026-12-30
 
 ### Added

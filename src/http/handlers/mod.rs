@@ -16,6 +16,8 @@ pub mod readiness;
 pub mod registrations;
 pub mod sessions;
 pub mod team_dashboards;
+pub mod team_members;
+pub mod team_memberships;
 pub mod team_settings;
 pub mod team_switches;
 pub mod teams;

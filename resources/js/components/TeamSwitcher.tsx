@@ -49,6 +49,12 @@ export default function TeamSwitcher() {
                     ))}
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    render={<Link href={`/teams/${current_team.id}/members`} />}
+                    onClick={() => setOpenMobile(false)}
+                >
+                    {t('Members')}
+                </DropdownMenuItem>
                 {team_permissions.update && (
                     <DropdownMenuItem
                         render={<Link href={`/teams/${current_team.id}/settings`} />}

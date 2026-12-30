@@ -89,6 +89,7 @@ const FIELDS: &[&str] = &[
     "per page",
     "product updates",
     "remember",
+    "role",
     "search",
     "sort",
     "token",
@@ -1039,6 +1040,130 @@ async fn the_team_pages_and_messages_use_the_language(app: Application) -> larav
         .await
         .assert_redirect_to("/dashboard")
         .assert_session_has("status", "[de] The team has been deleted.");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_member_page_and_messages_use_the_language(app: Application) -> laravel::Result<()> {
+    let app_name = laravel::config().app.name.clone();
+    let ada = User::factory()
+        .state(|user, _| {
+            user.first_name("Ada")
+                .last_name("Lovelace")
+                .email("ada@example.com")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+    let grace = User::factory()
+        .state(|user, _| {
+            user.first_name("Grace")
+                .last_name("Hopper")
+                .email("grace@example.com")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+    let acme = Team::factory()
+        .named("Acme")
+        .owner(&ada)
+        .member(&grace)
+        .create()
+        .await?;
+    let members_url = format!("/teams/{}/members", acme.id);
+    let grace_url = format!("/teams/{}/members/{}", acme.id, grace.id);
+    let ada_url = format!("/teams/{}/members/{}", acme.id, ada.id);
+
+    let page = app
+        .get(&members_url)
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .await;
+    page.assert_head().title(&format!("[de] Members · {app_name}"));
+    page.assert_inertia()
+        .component("teams/Members")
+        .equals("locale", "de")
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Members",
+                "Owner",
+                "Member",
+                "Make member",
+                "Make owner",
+                "Remove",
+                "Leave team",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    app.patch(&grace_url)
+        .acting_as(&ada)
+        .from(&members_url)
+        .header("accept-language", "en")
+        .form([("role", "admin")])
+        .await
+        .assert_redirect_to(&members_url)
+        .assert_invalid(&["role"])
+        .assert_invalid_messages(&[("role", "[de] The selected [de] role is invalid.")]);
+
+    app.patch(&grace_url)
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .form([("role", "owner")])
+        .await
+        .assert_redirect_to(&members_url)
+        .assert_session_has("status", "[de] The member's role has been changed.");
+
+    app.patch(&grace_url)
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .form([("role", "member")])
+        .await
+        .assert_redirect_to(&members_url)
+        .assert_session_has("status", "[de] The member's role has been changed.");
+
+    app.delete(&grace_url)
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(&members_url)
+        .assert_session_has("status", "[de] The member has been removed.");
+
+    app.patch(&ada_url)
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .form([("role", "member")])
+        .await
+        .assert_redirect_to(&members_url)
+        .assert_session_has("status", "[de] The last owner cannot become a member.");
+
+    app.delete(&ada_url)
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(&members_url)
+        .assert_session_has("status", "[de] The last owner cannot be removed.");
+
+    app.delete(format!("/teams/{}/membership", acme.id))
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(&members_url)
+        .assert_session_has("status", "[de] The last owner cannot leave the team.");
+
+    let beta = Team::factory().named("Beta").owner(&ada).owner(&grace).create().await?;
+    app.delete(format!("/teams/{}/membership", beta.id))
+        .acting_as(&ada)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to("/dashboard")
+        .assert_session_has("status", "[de] You left the team.");
 
     Ok(())
 }
