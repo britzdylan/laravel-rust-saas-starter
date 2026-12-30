@@ -17,6 +17,13 @@ fn permissions(role: &str) -> Value {
     })
 }
 
+fn personal_permissions(role: &str) -> Value {
+    let mut permissions = permissions(role);
+    permissions["delete"] = json!(false);
+
+    permissions
+}
+
 async fn ada() -> laravel::Result<User> {
     User::factory()
         .state(|user, _| user.first_name("Ada").last_name("Lovelace"))
@@ -121,7 +128,7 @@ async fn the_dashboard_redirects_to_the_current_team(app: Application) -> larave
             "current_team",
             json!({ "id": personal.id, "name": "Ada Lovelace", "personal": true, "role": "owner" }),
         )
-        .equals("team_permissions", permissions("owner"));
+        .equals("team_permissions", personal_permissions("owner"));
 
     Ok(())
 }
@@ -237,7 +244,7 @@ async fn a_page_outside_the_team_route_gets_the_current_team_of_the_user(app: Ap
             json!({ "id": personal.id, "name": "Ada Lovelace", "personal": true, "role": "owner" }),
         )
         .equals("teams", json!([summary(&personal, "owner")]))
-        .equals("team_permissions", permissions("owner"));
+        .equals("team_permissions", personal_permissions("owner"));
 
     Ok(())
 }

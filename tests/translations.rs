@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 
 use app::actions::account_deletion::{ClosureStep, ClosureSteps};
+use app::actions::team_deletion::{TeamClosureStep, TeamClosureSteps};
 use app::http::codes;
 use app::http::handlers::{account_deletions, email_changes, notification_preferences, passwords, profiles};
 use app::lang::{PAGE_TEXTS, date, money, number};
@@ -13,7 +14,7 @@ use app::mail::{
     AccountDeleted, ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, VerifyYourEmail,
     Welcome,
 };
-use app::models::User;
+use app::models::{Team, User};
 use laravel::http::client::Attachment;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -80,6 +81,7 @@ const FIELDS: &[&str] = &[
     "language",
     "last name",
     "marketing",
+    "name",
     "onboarding",
     "password",
     "per page",
@@ -917,6 +919,124 @@ async fn the_notification_preferences_page_and_messages_use_the_language(app: Ap
         field_errors(&invalid_json),
         json!({ "marketing": ["[de] The [de] marketing field must be true or false."] })
     );
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_team_pages_and_messages_use_the_language(app: Application) -> laravel::Result<()> {
+    let user = User::factory().state(|user, _| user.locale("de")).create().await?;
+    let acme = Team::factory().named("Acme").owner(&user).create().await?;
+
+    let create = app
+        .get("/teams/create")
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await;
+    create.assert_head().title("[de] Create team · Laravel");
+    create
+        .assert_inertia()
+        .component("teams/Create")
+        .equals("locale", "de")
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Create team",
+                "Delete team",
+                "Team menu",
+                "Team name",
+                "Team settings",
+                "Teams",
+                "This action cannot be undone. All members will lose access to this team.",
+                "This is your personal team. It cannot be deleted.",
+                "Save",
+                "Cancel",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    app.get(format!("/teams/{}/settings", acme.id))
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_head()
+        .title("[de] Team settings · Laravel");
+    app.get(format!("/teams/{}/settings", acme.id))
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_inertia()
+        .component("teams/Settings");
+
+    app.post("/teams")
+        .acting_as(&user)
+        .from("/teams/create")
+        .header("accept-language", "en")
+        .form([("name", "")])
+        .await
+        .assert_redirect_to("/teams/create")
+        .assert_invalid(&["name"])
+        .assert_invalid_messages(&[("name", "[de] The [de] name field is required.")]);
+
+    app.post(format!("/teams/{}/settings", acme.id))
+        .acting_as(&user)
+        .from(&format!("/teams/{}/settings", acme.id))
+        .header("accept-language", "en")
+        .form([("name", "")])
+        .await
+        .assert_redirect_to(format!("/teams/{}/settings", acme.id))
+        .assert_invalid(&["name"])
+        .assert_invalid_messages(&[("name", "[de] The [de] name field is required.")]);
+
+    app.post(format!("/teams/{}/settings", acme.id))
+        .acting_as(&user)
+        .from(&format!("/teams/{}/settings", acme.id))
+        .header("accept-language", "en")
+        .form([("name", "Acme Inc")])
+        .await
+        .assert_redirect_to(format!("/teams/{}/settings", acme.id))
+        .assert_session_has("status", "[de] Your team has been saved.");
+
+    // The personal team and Acme make two owned teams.
+    for index in 0..8 {
+        Team::factory()
+            .named(format!("Team {index}"))
+            .owner(&user)
+            .create()
+            .await?;
+    }
+
+    app.post("/teams")
+        .acting_as(&user)
+        .from("/teams/create")
+        .header("accept-language", "en")
+        .form([("name", "Eleventh")])
+        .await
+        .assert_redirect_to("/teams/create")
+        .assert_invalid(&["name"])
+        .assert_invalid_messages(&[("name", "[de] You can own at most 10 teams.")]);
+
+    let failing: TeamClosureStep =
+        Arc::new(|_context| Box::pin(async { Err(laravel::Error::msg("closure step failed")) }));
+    app.swap(TeamClosureSteps(vec![("failing", failing)]));
+
+    app.delete(format!("/teams/{}/settings", acme.id))
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(format!("/teams/{}/settings", acme.id))
+        .assert_session_has("status", "[de] We couldn't delete your team. Please try again.");
+
+    app.swap(TeamClosureSteps::default());
+
+    app.delete(format!("/teams/{}/settings", acme.id))
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to("/dashboard")
+        .assert_session_has("status", "[de] The team has been deleted.");
 
     Ok(())
 }

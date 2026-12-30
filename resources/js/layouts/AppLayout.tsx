@@ -18,6 +18,7 @@ import {
 } from '../components/ui/sidebar';
 import { ToastList, ToastPortal, ToastViewport } from '../components/ui/toast';
 import NotificationBell from '../components/NotificationBell';
+import TeamSwitcher from '../components/TeamSwitcher';
 import UserMenu from '../components/UserMenu';
 import { useTranslation } from '../lang';
 import type { SharedProps } from '../types';
@@ -85,6 +86,9 @@ function AppSidebar() {
                 )}
             </SidebarHeader>
             <SidebarContent>
+                <SidebarGroup>
+                    <TeamSwitcher />
+                </SidebarGroup>
                 <SidebarGroup>
                     <Navigation />
                 </SidebarGroup>
