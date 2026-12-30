@@ -5,6 +5,8 @@ pub mod avatars;
 pub mod dashboard;
 pub mod email_changes;
 pub mod email_verifications;
+pub mod invitation_responses;
+pub mod invitations;
 pub mod notification_preferences;
 pub mod password_reset_links;
 pub mod password_resets;

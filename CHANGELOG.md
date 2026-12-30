@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.15.0] - 2026-12-30
+
+### Added
+
+- **invitations:** add team email invitations (c90a82c)
+
 ## [0.14.0] - 2026-12-30
 
 ### Added

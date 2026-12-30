@@ -178,6 +178,22 @@ pub struct AccountDeleted {
 }
 
 #[derive(Mailable)]
+#[mail(subject = "You're invited to join a team", view = "mail.team-invitation")]
+pub struct TeamInvitation {
+    pub team_name: String,
+    pub url: String,
+    pub days: u64,
+}
+
+impl TeamInvitation {
+    pub fn new(team_name: String, url: String) -> Self {
+        let days = laravel::config().section::<MailLinks>().invitation_days;
+
+        Self { team_name, url, days }
+    }
+}
+
+#[derive(Mailable)]
 #[mail(subject = "Confirm your new email address", view = "mail.confirm-email-change")]
 pub struct ConfirmEmailChange {
     pub url: String,

@@ -5,14 +5,16 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::OnceLock;
 
+mod common;
+
 use app::actions::account_deletion::{ClosureStep, ClosureSteps};
 use app::actions::team_deletion::{TeamClosureStep, TeamClosureSteps};
 use app::http::codes;
 use app::http::handlers::{account_deletions, email_changes, notification_preferences, passwords, profiles};
 use app::lang::{PAGE_TEXTS, date, money, number};
 use app::mail::{
-    AccountDeleted, ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, VerifyYourEmail,
-    Welcome,
+    AccountDeleted, ConfirmEmailChange, EmailChangeRequested, PasswordChanged, ResetYourPassword, TeamInvitation,
+    VerifyYourEmail, Welcome,
 };
 use app::models::{Team, User};
 use laravel::http::client::Attachment;
@@ -1037,6 +1039,290 @@ async fn the_team_pages_and_messages_use_the_language(app: Application) -> larav
         .await
         .assert_redirect_to("/dashboard")
         .assert_session_has("status", "[de] The team has been deleted.");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_invitation_page_email_and_messages_use_the_inviter_language(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let owner = User::factory()
+        .state(|user, _| {
+            user.first_name("Ada")
+                .last_name("Lovelace")
+                .email("ada@example.com")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+    let _existing = User::factory()
+        .state(|user, _| {
+            user.first_name("Grace")
+                .last_name("Hopper")
+                .email("grace@example.com")
+                .locale("en")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+    let hedy = User::factory()
+        .state(|user, _| {
+            user.first_name("Hedy")
+                .last_name("Lamarr")
+                .email("hedy@example.com")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+    let linus = User::factory()
+        .state(|user, _| {
+            user.first_name("Linus")
+                .last_name("Torvalds")
+                .email("linus@example.com")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+    let acme = Team::factory().named("Acme").owner(&owner).create().await?;
+    let team_id = acme.id;
+    let settings = format!("/teams/{team_id}/settings");
+    let invitations_url = format!("/teams/{team_id}/invitations");
+    let app_name = laravel::config().app.name.clone();
+    let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
+
+    let assert_german_invitation = |address: &str| {
+        mail.assert_queued_where::<TeamInvitation>(|sent| {
+            sent.has_to(address)
+                && sent.subject() == "[de] You're invited to join a team"
+                && sent.mailable().team_name == "Acme"
+                && sent.mailable().days == 7
+                && sent.mailable().url.starts_with(&format!("{app_url}/invitations/"))
+                && sent.html().is_some_and(|html| {
+                    untranslated(html, &app_name).is_empty()
+                        && html.contains("[de] Join Acme")
+                        && html.contains("[de] You have been invited to join Acme.")
+                        && html.contains("[de] Accept invitation")
+                        && html.contains("[de] This link expires in 7 days.")
+                        && html.contains("[de] If the button doesn&#039;t work, paste this URL into your browser:")
+                        && html.contains("[de] All rights reserved.")
+                })
+                && sent.text().is_some_and(|text| {
+                    text.contains("[de] You have been invited to join Acme.")
+                        && text.contains("[de] Accept invitation")
+                        && text.contains("[de] This link expires in 7 days.")
+                        && text.contains("[de] If the button doesn't work, paste this URL into your browser:")
+                        && text.contains("[de] All rights reserved.")
+                })
+        });
+        assert!(
+            mail.sent::<TeamInvitation>().is_empty(),
+            "TeamInvitation was sent synchronously"
+        );
+    };
+
+    let page = app
+        .get(&settings)
+        .acting_as(&owner)
+        .header("accept-language", "en")
+        .await;
+    page.assert_head().title(&format!("[de] Team settings · {app_name}"));
+    page.assert_inertia()
+        .component("teams/Settings")
+        .equals("locale", "de")
+        .satisfies("translations", |texts: Value| {
+            for text in ["Invitations", "Email", "Send invitation", "Resend", "Cancel"] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    app.post(&invitations_url)
+        .acting_as(&owner)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("email", "new@example.com")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_session_has("status", "[de] The invitation has been sent.");
+    assert_german_invitation("new@example.com");
+
+    app.post(&invitations_url)
+        .acting_as(&owner)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("email", "Grace@Example.com")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_session_has("status", "[de] The invitation has been sent.");
+    assert_german_invitation("grace@example.com");
+
+    app.post(&invitations_url)
+        .acting_as(&owner)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("email", "grace@example.com")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_invalid(&["email"])
+        .assert_invalid_messages(&[(
+            "email",
+            "[de] An invitation has already been sent to this email address.",
+        )]);
+
+    app.post(&invitations_url)
+        .acting_as(&owner)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("email", "ada@example.com")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_invalid(&["email"])
+        .assert_invalid_messages(&[("email", "[de] This person is already a member of this team.")]);
+
+    // The invitation bucket allows six POSTs for one owner each minute.
+    app.travel(1.minute());
+
+    let long = format!(
+        "{}@{}.{}.{}.{}.com",
+        "a".repeat(10),
+        "b".repeat(63),
+        "c".repeat(63),
+        "d".repeat(63),
+        "e".repeat(48)
+    );
+    for (email, message) in [
+        ("", "[de] The [de] email field is required."),
+        (
+            "not-an-email",
+            "[de] The [de] email field must be a valid email address.",
+        ),
+        (
+            long.as_str(),
+            "[de] The [de] email field must not be greater than 254 characters.",
+        ),
+    ] {
+        app.post(&invitations_url)
+            .acting_as(&owner)
+            .from(&settings)
+            .header("accept-language", "en")
+            .form([("email", email)])
+            .await
+            .assert_redirect_to(&settings)
+            .assert_invalid(&["email"])
+            .assert_invalid_messages(&[("email", message)]);
+    }
+
+    let email = "grace@example.com";
+    let grace_id: i64 = db::query!("SELECT id FROM invitations WHERE team_id = {team_id} AND email = {email}")
+        .scalar::<i64>()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("missing invitation"))?;
+    app.post(format!("/teams/{team_id}/invitations/{grace_id}/resend"))
+        .acting_as(&owner)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(&settings)
+        .assert_session_has("status", "[de] The invitation has been sent again.");
+    assert_german_invitation("grace@example.com");
+
+    let email = "new@example.com";
+    let new_id: i64 = db::query!("SELECT id FROM invitations WHERE team_id = {team_id} AND email = {email}")
+        .scalar::<i64>()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("missing invitation"))?;
+    app.delete(format!("/teams/{team_id}/invitations/{new_id}"))
+        .acting_as(&owner)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(&settings)
+        .assert_session_has("status", "[de] The invitation has been cancelled.");
+
+    // Accept page texts and accept status in German.
+    app.post(&invitations_url)
+        .acting_as(&owner)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("email", "hedy@example.com")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_session_has("status", "[de] The invitation has been sent.");
+    assert_german_invitation("hedy@example.com");
+
+    let hedy_url = mail
+        .queued::<TeamInvitation>()
+        .into_iter()
+        .rev()
+        .find(|sent| sent.has_to("hedy@example.com"))
+        .ok_or_else(|| laravel::Error::msg("missing Hedy email"))?
+        .mailable()
+        .url
+        .clone();
+    let hedy_path = common::path_of(&hedy_url);
+    let hedy_accept = format!("{hedy_path}/accept");
+
+    let page = app
+        .get(&hedy_path)
+        .acting_as(&hedy)
+        .header("accept-language", "en")
+        .await;
+    page.assert_head().title(&format!("[de] Join Acme · {app_name}"));
+    page.assert_inertia()
+        .component("invitations/Show")
+        .equals("locale", "de")
+        .equals("team_name", "Acme")
+        .equals("accept_url", hedy_accept.as_str())
+        .equals("decline_url", format!("{hedy_path}/decline").as_str())
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Join :team",
+                "You have been invited to join :team.",
+                "Accept invitation",
+                "Decline",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    app.post(&hedy_accept)
+        .acting_as(&hedy)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(format!("/teams/{team_id}/dashboard"))
+        .assert_session_has("status", "[de] You joined Acme.");
+
+    // Decline status in German.
+    app.post(&invitations_url)
+        .acting_as(&owner)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("email", "linus@example.com")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_session_has("status", "[de] The invitation has been sent.");
+    assert_german_invitation("linus@example.com");
+
+    let linus_url = mail
+        .queued::<TeamInvitation>()
+        .into_iter()
+        .rev()
+        .find(|sent| sent.has_to("linus@example.com"))
+        .ok_or_else(|| laravel::Error::msg("missing Linus email"))?
+        .mailable()
+        .url
+        .clone();
+    let linus_path = common::path_of(&linus_url);
+    app.post(format!("{linus_path}/decline"))
+        .acting_as(&linus)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to("/dashboard")
+        .assert_session_has("status", "[de] You declined the invitation.");
 
     Ok(())
 }

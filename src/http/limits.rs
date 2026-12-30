@@ -72,6 +72,14 @@ pub fn notification_preferences() -> Throttle {
     per_minute(6, "notification-preferences")
 }
 
+pub fn invitations() -> Throttle {
+    per_minute(6, "invitation")
+}
+
+pub fn invitation_resends() -> Throttle {
+    per_minute(6, "invitation-resend")
+}
+
 pub fn notification_reads() -> Throttle {
     per_minute(60, "notification-read")
 }

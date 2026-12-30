@@ -105,16 +105,24 @@ async fn team_named(name: &str) -> laravel::Result<Team> {
 }
 
 fn assert_no_page_props(page: &laravel::inertia::AssertablePage) {
+    assert_only_page_props(page, &[]);
+}
+
+fn assert_only_page_props(page: &laravel::inertia::AssertablePage, expected: &[&str]) {
     let shared = &page.page().metadata.shared_props;
-    let own: Vec<&str> = page
+    let mut own: Vec<&str> = page
         .page()
         .props
         .keys()
         .map(String::as_str)
         .filter(|key| !shared.iter().any(|name| name.as_str() == *key))
         .collect();
+    own.sort_unstable();
 
-    assert!(own.is_empty(), "the page has its own props: {own:?}");
+    let mut expected = expected.to_vec();
+    expected.sort_unstable();
+
+    assert_eq!(own, expected, "the page has its own props: {own:?}");
 }
 
 #[laravel::test]
@@ -506,8 +514,9 @@ async fn an_owner_opens_team_settings(app: Application) -> laravel::Result<()> {
         .component("teams/Settings")
         .equals("current_team", current_team(&acme, "owner"))
         .equals("team_permissions", permissions("owner"))
-        .equals("team_permissions.delete", true);
-    assert_no_page_props(&inertia);
+        .equals("team_permissions.delete", true)
+        .equals("invitations", json!([]));
+    assert_only_page_props(&inertia, &["invitations"]);
 
     Ok(())
 }

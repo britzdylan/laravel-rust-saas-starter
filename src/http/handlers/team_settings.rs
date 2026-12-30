@@ -3,19 +3,30 @@ use laravel::inertia::{self, Page, props};
 use laravel::lang;
 use laravel::model::update;
 use laravel::prelude::*;
+use serde_json::json;
 
 use crate::actions;
 use crate::actions::team_deletion::{TeamClosureFailed, TeamClosureSteps};
 use crate::http::handlers::team_settings;
 use crate::http::handlers::teams::TeamName;
-use crate::models::{Team, TeamPolicy, User};
+use crate::models::{Invitation, Team, TeamPolicy, User};
 
 pub async fn edit(Authenticated(user): Authenticated<User>, team: Team) -> laravel::Result<Page> {
     user.authorize(TeamPolicy::update, &team).await?;
 
     head::merge(Head::new().title(lang::get!("Team settings")));
 
-    Ok(inertia::render("teams/Settings", props! {}))
+    let invitations = Invitation::query()
+        .filter(Invitation::team_id.eq(team.id))
+        .order_by(Invitation::email)
+        .order_by(Invitation::id)
+        .get()
+        .await?
+        .into_iter()
+        .map(|invitation| json!({ "id": invitation.id, "email": invitation.email }))
+        .collect::<Vec<_>>();
+
+    Ok(inertia::render("teams/Settings", props! { invitations => invitations }))
 }
 
 pub async fn update(
