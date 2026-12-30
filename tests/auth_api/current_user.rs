@@ -23,7 +23,10 @@ async fn users_get_themselves(app: Application) -> laravel::Result<()> {
             "data": { "id": user.id, "email": user.email },
         }))
         .assert_json_missing_path("data.password")
-        .assert_json_missing_path("data.remember_token");
+        .assert_json_missing_path("data.remember_token")
+        .assert_json_missing_path("data.current_team_id")
+        .assert_json_missing_path("data.team")
+        .assert_json_missing_path("data.teams");
 
     Ok(())
 }
