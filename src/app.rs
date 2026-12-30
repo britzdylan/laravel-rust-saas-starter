@@ -1,11 +1,12 @@
 use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
-use laravel::http::middleware::PreventRequestForgery;
+use laravel::http::middleware::{ConvertEmptyStringsToNull, PreventRequestForgery};
 use laravel::session::StartSession;
 use laravel::validation::PasswordRule;
 use laravel::{Application, inertia, model};
 
 use crate::actions::account_deletion::ClosureSteps;
+use crate::actions::team_deletion::TeamClosureSteps;
 use crate::config::services::Proxies;
 use crate::http::envelope;
 use crate::http::middleware::{HandleInertiaRequests, add_log_context, localize};
@@ -21,6 +22,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_services(|app| {
             app.instance(PasswordRule::min(8).max(255).letters().mixed_case().numbers());
             app.instance(ClosureSteps::default());
+            app.instance(TeamClosureSteps::default());
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
@@ -38,6 +40,8 @@ pub fn configure() -> ApplicationBuilder {
             if !proxies.is_empty() {
                 middleware.trust_proxies(proxies);
             }
+
+            middleware.replace(ConvertEmptyStringsToNull::except(["name"]));
 
             middleware.web(|web| {
                 web.append(add_log_context)

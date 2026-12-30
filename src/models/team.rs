@@ -71,7 +71,13 @@ impl TeamPolicy {
     }
 
     pub async fn delete(user: &User, team: &Team) -> laravel::Result<Access> {
-        Ok(Self::decide(team.role_of(user).await?, true))
+        let role = team.role_of(user).await?;
+
+        if team.personal && role.is_some() {
+            return Ok(Access::deny_with_status(403));
+        }
+
+        Ok(Self::decide(role, true))
     }
 }
 
