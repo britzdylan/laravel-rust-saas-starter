@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.17.0] - 2026-12-30
+
+### Added
+
+- add safe HTTP client for user-supplied URLs (0deb159)
+
 ## [0.16.0] - 2026-12-30
 
 ### Added
