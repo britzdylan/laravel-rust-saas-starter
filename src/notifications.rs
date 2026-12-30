@@ -10,6 +10,10 @@
 //! | `EmailChangeRequested` | `Always` |
 //! | `TeamInvitation` | `Always` |
 //! | `Welcome` | `Onboarding` |
+//! | `GettingStarted` | `Onboarding` |
+//! | `CompleteProfile` | `Onboarding` |
+//! | `InviteYourTeam` | `Onboarding` |
+//! | `OnboardingCheckIn` | `Onboarding` |
 //!
 //! Every optional email must call [`queue_if_allowed`] before it queues its notification or email.
 

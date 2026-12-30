@@ -9,7 +9,7 @@ run as their own services in that project, or as external hosts.
 | `queue`     | `app queue:work`            | no     | same volume, if jobs touch files |
 | `scheduler` | `app schedule:work`         | no     | none            |
 
-The application has no scheduled tasks yet, so `scheduler` does no work until you add one.
+The `scheduler` service runs the hourly onboarding email task.
 
 ## Each service
 

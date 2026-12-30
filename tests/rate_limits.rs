@@ -298,6 +298,7 @@ async fn web_and_api_routes_share_their_limits(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn each_signed_in_user_has_a_limit(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
     let user = User::factory().create().await?;
     let other = User::factory().create().await?;
 
