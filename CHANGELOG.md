@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.18.0] - 2026-12-30
+
+### Added
+
+- **onboarding:** add the onboarding email sequence (b97f388)
+
 ## [0.17.0] - 2026-12-30
 
 ### Added
