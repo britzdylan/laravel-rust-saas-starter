@@ -2,9 +2,10 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_deletions, appearance, avatars, dashboard, email_changes, email_verifications, invitation_responses,
-    invitations, notification_preferences, password_reset_links, password_resets, passwords, profiles, registrations,
-    sessions, team_dashboards, team_members, team_memberships, team_settings, team_switches, teams, welcome,
+    account_deletions, api_keys, appearance, avatars, dashboard, email_changes, email_verifications,
+    invitation_responses, invitations, notification_preferences, password_reset_links, password_resets, passwords,
+    profiles, registrations, sessions, team_dashboards, team_members, team_memberships, team_settings, team_switches,
+    teams, welcome,
 };
 use crate::http::limits;
 use crate::http::middleware::team;
@@ -64,6 +65,8 @@ pub fn routes(route: &mut Router) {
                     route.get("/teams/{team}/settings", team_settings::edit);
                     route.post("/teams/{team}/settings", team_settings::update);
                     route.delete("/teams/{team}/settings", team_settings::destroy);
+                    route.post("/teams/{team}/api-keys", api_keys::store);
+                    route.delete("/teams/{team}/api-keys/{api_key}", api_keys::destroy);
                     route.post("/teams/{team}/switch", team_switches::store);
                     route
                         .post("/teams/{team}/invitations", invitations::store)

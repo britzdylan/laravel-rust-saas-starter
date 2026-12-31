@@ -515,8 +515,9 @@ async fn an_owner_opens_team_settings(app: Application) -> laravel::Result<()> {
         .equals("current_team", current_team(&acme, "owner"))
         .equals("team_permissions", permissions("owner"))
         .equals("team_permissions.delete", true)
-        .equals("invitations", json!([]));
-    assert_only_page_props(&inertia, &["invitations"]);
+        .equals("invitations", json!([]))
+        .equals("api_keys", json!([]));
+    assert_only_page_props(&inertia, &["api_keys", "invitations"]);
 
     Ok(())
 }

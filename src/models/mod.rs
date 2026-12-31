@@ -1,3 +1,4 @@
+mod api_key;
 mod invitation;
 mod lifecycle_email;
 mod notification;
@@ -6,6 +7,7 @@ mod subscription;
 mod team;
 mod user;
 
+pub use api_key::{ApiKey, ApiKeyScope};
 pub use invitation::Invitation;
 pub use lifecycle_email::{LifecycleEmail, Scope};
 pub use notification::InboxNotification;

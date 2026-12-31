@@ -1084,6 +1084,102 @@ async fn the_team_pages_and_messages_use_the_language(app: Application) -> larav
 }
 
 #[laravel::test(app = with_german)]
+async fn the_api_key_texts_use_the_language(app: Application) -> laravel::Result<()> {
+    let user = User::factory().state(|user, _| user.locale("de")).create().await?;
+    let acme = Team::factory().named("Acme").owner(&user).create().await?;
+    let team_id = acme.id;
+    let settings = format!("/teams/{team_id}/settings");
+    let api_keys_url = format!("/teams/{team_id}/api-keys");
+
+    let page = app
+        .get(&settings)
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await;
+    page.assert_inertia()
+        .component("teams/Settings")
+        .equals("locale", "de")
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "API keys",
+                "Name",
+                "Scopes",
+                "Read",
+                "Write",
+                "Create API key",
+                "Revoke",
+                "Revoke API key",
+                "This key will stop working immediately.",
+                "New API key",
+                "Copy this key now. It will not be shown again.",
+                "Created :date",
+                "Last used :date",
+                "Never used",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"), "page text `{text}`");
+            }
+
+            true
+        });
+
+    app.post(&api_keys_url)
+        .acting_as(&user)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("name", "CI"), ("scopes[]", "read")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_session_has("status", "[de] The API key has been created.");
+
+    let name = "CI";
+    let key_id: i64 = db::query!("SELECT id FROM api_keys WHERE team_id = {team_id} AND name = {name}")
+        .scalar::<i64>()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("missing api key"))?;
+
+    app.delete(format!("/teams/{team_id}/api-keys/{key_id}"))
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(&settings)
+        .assert_session_has("status", "[de] The API key has been revoked.");
+
+    app.post(&api_keys_url)
+        .acting_as(&user)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("name", "No scopes")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_invalid(&["scopes"])
+        .assert_invalid_messages(&[("scopes", "[de] Choose at least one scope.")]);
+
+    for index in 0..10 {
+        let key_name = format!("Key {index}");
+        app.post(&api_keys_url)
+            .acting_as(&user)
+            .from(&settings)
+            .header("accept-language", "en")
+            .form([("name", key_name.as_str()), ("scopes[]", "read")])
+            .await
+            .assert_redirect_to(&settings)
+            .assert_session_has("status", "[de] The API key has been created.");
+    }
+
+    app.post(&api_keys_url)
+        .acting_as(&user)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("name", "Eleventh"), ("scopes[]", "read")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_invalid(&["name"])
+        .assert_invalid_messages(&[("name", "[de] You can have at most 10 API keys per team.")]);
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
 async fn the_member_page_and_messages_use_the_language(app: Application) -> laravel::Result<()> {
     let app_name = laravel::config().app.name.clone();
     let ada = User::factory()

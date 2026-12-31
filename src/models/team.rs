@@ -105,6 +105,10 @@ impl TeamPolicy {
         Ok(Self::decide(team.role_of(user).await?, true))
     }
 
+    pub async fn manage_api_keys(user: &User, team: &Team) -> laravel::Result<Access> {
+        Ok(Self::decide(team.role_of(user).await?, true))
+    }
+
     pub async fn update(user: &User, team: &Team) -> laravel::Result<Access> {
         Ok(Self::decide(team.role_of(user).await?, true))
     }
