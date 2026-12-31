@@ -16,15 +16,21 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+mod checkouts;
 mod customers;
 mod products;
+mod subscriptions;
 mod types;
 
+pub use checkouts::CheckoutService;
 pub use customers::CustomerService;
 pub use products::ProductService;
+pub use subscriptions::SubscriptionService;
 pub use types::{
-    CreateProductRequest, Customer, CustomerListRequest, Expandable, Mode, Page, Pagination, Product,
-    ProductListRequest, UpdateCustomerRequest,
+    CancelMode, Checkout, CheckoutCustomer, CreateCheckoutRequest, CreateProductRequest, Customer, CustomerListRequest,
+    Expandable, Mode, Page, Pagination, Product, ProductListRequest, Subscription, SubscriptionItem,
+    SubscriptionListRequest, SubscriptionStatus, UpdateBehavior, UpdateCustomerRequest, UpdateSubscriptionItem,
+    UpdateSubscriptionRequest,
 };
 
 const DEFAULT_API_URL: &str = "https://api.creem.io/v1";
@@ -104,6 +110,9 @@ pub enum CreemError {
     #[error("Creem API response could not be decoded.")]
     #[status(502)]
     Decode,
+    #[error("Creem request is invalid.")]
+    #[status(500)]
+    InvalidRequest,
 }
 
 impl fmt::Debug for CreemError {
@@ -114,6 +123,7 @@ impl fmt::Debug for CreemError {
             Self::Api { status, .. } => formatter.debug_struct("Api").field("status", status).finish(),
             Self::Connection => formatter.write_str("Connection"),
             Self::Decode => formatter.write_str("Decode"),
+            Self::InvalidRequest => formatter.write_str("InvalidRequest"),
         }
     }
 }
@@ -151,6 +161,16 @@ impl CreemClient {
     /// Customer operations on this client.
     pub fn customers(&self) -> CustomerService<'_> {
         CustomerService::new(self)
+    }
+
+    /// Checkout operations on this client.
+    pub fn checkouts(&self) -> CheckoutService<'_> {
+        CheckoutService::new(self)
+    }
+
+    /// Subscription operations on this client.
+    pub fn subscriptions(&self) -> SubscriptionService<'_> {
+        SubscriptionService::new(self)
     }
 
     /// Send a `GET` request and decode the JSON response.
