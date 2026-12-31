@@ -2,6 +2,16 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.19.0] - 2026-12-30
+
+### Added
+
+- **teams:** apply team rules when a user deletes the account (afa0d69)
+
+### Tests
+
+- freeze time in the signed-in rate limit test (48a5273)
+
 ## [0.18.0] - 2026-12-30
 
 ### Added

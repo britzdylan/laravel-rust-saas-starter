@@ -6,7 +6,7 @@ use laravel::lang;
 use laravel::prelude::*;
 
 use crate::actions;
-use crate::actions::account_deletion::{ClosureFailed, ClosureSteps};
+use crate::actions::account_deletion::{ClosureFailed, ClosureSteps, OnlyOwnerOfTeam};
 use crate::http::handlers::account_deletions;
 use crate::models::User;
 
@@ -32,6 +32,14 @@ pub async fn destroy(
 ) -> laravel::Result<Redirect> {
     match actions::account_deletion::delete(user, steps).await {
         Ok(()) => {}
+        Err(error) if error.is::<OnlyOwnerOfTeam>() => {
+            return Ok(redirect!(account_deletions::edit).with(
+                "status",
+                lang::get!(
+                    "You are the only owner of a team with other members. Add another owner or delete the team before you delete your account."
+                ),
+            ));
+        }
         Err(error) if error.is::<ClosureFailed>() => {
             return Ok(redirect!(account_deletions::edit).with(
                 "status",
