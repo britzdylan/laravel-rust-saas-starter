@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.20.0] - 2026-12-31
+
+### Added
+
+- **plans:** add the plan catalog, subscription model and feature checks (95bce46)
+
 ## [0.19.0] - 2026-12-30
 
 ### Added
