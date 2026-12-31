@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.22.1] - 2026-12-31
+
+### Tests
+
+- **auth:** add the bad cases to the browser auth test (7e22fb3)
+
 ## [0.22.0] - 2026-12-31
 
 ### Added
