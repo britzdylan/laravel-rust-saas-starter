@@ -105,6 +105,7 @@ npm run services:down
 
 - `APP_NAME` is the name of your product. Pages, page titles, emails and the sender name use it.
 - `APP_LOCALE` is the default language. See the translation rules in [`AGENTS.md`](AGENTS.md#translations).
+- `API_KEY_PREFIX` is the start of each new API key. The default is `sk_`. A change affects only new keys.
 - If port 5432 is not free, set `POSTGRES_PORT` and put the same port in `DATABASE_URL`.
 
 ## Checks

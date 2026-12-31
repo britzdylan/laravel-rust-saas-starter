@@ -22,6 +22,7 @@ const PASSWORD_HASH = '$2a$04$s3xb.uFVJc9lj3MYbIatyOKXh2g/vC5tPdmGW4FUZxJFSNBrL3
 const TEAMS_MIGRATION = '2026_12_30_000003_create_teams_table';
 const INVITATIONS_MIGRATION = '2026_12_30_000004_create_invitations_table';
 const SUBSCRIPTIONS_MIGRATION = '2026_12_30_000005_create_subscriptions_table';
+const API_KEYS_MIGRATION = '2026_12_31_000000_create_api_keys_table';
 
 async function expectFieldError(page: Page, control: Locator, message: string): Promise<void> {
     const error = page.getByText(message, { exact: true });
@@ -103,11 +104,12 @@ function preparePreTeams(prefix: string): Fixture {
     executeSql(url, 'ALTER TABLE users DROP COLUMN current_team_id');
     executeSql(url, 'DROP TABLE subscriptions');
     executeSql(url, 'DROP TABLE invitations');
+    executeSql(url, 'DROP TABLE api_keys');
     executeSql(url, 'DROP TABLE team_user');
     executeSql(url, 'DROP TABLE teams');
     executeSql(
         url,
-        `DELETE FROM migrations WHERE migration IN (${sqlString(TEAMS_MIGRATION)}, ${sqlString(INVITATIONS_MIGRATION)}, ${sqlString(SUBSCRIPTIONS_MIGRATION)})`,
+        `DELETE FROM migrations WHERE migration IN (${sqlString(TEAMS_MIGRATION)}, ${sqlString(INVITATIONS_MIGRATION)}, ${sqlString(SUBSCRIPTIONS_MIGRATION)}, ${sqlString(API_KEYS_MIGRATION)})`,
     );
 
     const suffix = randomUUID().replaceAll('-', '').slice(0, 8);
