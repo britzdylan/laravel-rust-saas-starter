@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.23.0] - 2026-12-31
+
+### Added
+
+- **billing:** add the Creem billing client and fake provider (f8b598d)
+
 ## [0.22.1] - 2026-12-31
 
 ### Tests
