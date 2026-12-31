@@ -4,6 +4,7 @@ use laravel::http::middleware::{ConvertEmptyStringsToNull, PreventRequestForgery
 use laravel::session::StartSession;
 use laravel::validation::PasswordRule;
 use laravel::{Application, inertia, model};
+use laravel_creem::CreemServiceProvider;
 
 use crate::actions::account_deletion::ClosureSteps;
 use crate::actions::team_deletion::TeamClosureSteps;
@@ -17,6 +18,9 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn configure() -> ApplicationBuilder {
     smtp::register(Application::configure())
+        .with_providers(|providers| {
+            providers.add(CreemServiceProvider);
+        })
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_services(|app| {

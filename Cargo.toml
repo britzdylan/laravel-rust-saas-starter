@@ -19,6 +19,7 @@ icu_datetime = "2"
 icu_decimal = "2"
 icu_locale_core = "2"
 idna = "1"
+laravel-creem = { path = "packages/laravel-creem" }
 laravel-rust = { version = "0.7", features = ["database-postgres", "redis", "sqs", "opentelemetry"] }
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "tokio1", "tokio1-rustls-tls"] }
 mimalloc = "0.1"

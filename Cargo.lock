@@ -2290,6 +2290,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "laravel-creem"
+version = "0.1.0"
+dependencies = [
+ "laravel-rust",
+ "thiserror",
+]
+
+[[package]]
 name = "laravel-rust"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2802,6 +2810,7 @@ dependencies = [
  "icu_decimal",
  "icu_locale_core",
  "idna",
+ "laravel-creem",
  "laravel-rust",
  "lettre",
  "mimalloc",
