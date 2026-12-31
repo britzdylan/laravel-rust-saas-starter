@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.21.0] - 2026-12-31
+
+### Added
+
+- **api-keys:** let teams create and revoke API keys (858e1d6)
+
 ## [0.20.0] - 2026-12-31
 
 ### Added
