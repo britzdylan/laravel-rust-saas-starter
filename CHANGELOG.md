@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.22.0] - 2026-12-31
+
+### Added
+
+- **webhooks:** add signed webhook endpoints and delivery log (8a579a8)
+
 ## [0.21.0] - 2026-12-31
 
 ### Added
