@@ -1,13 +1,20 @@
 //! Creem configuration, profiles and the `Creem` service for Laravel for Rust.
 
+#![allow(clippy::result_large_err)]
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
 use laravel::config::{Config, Env};
 use laravel::container::Registrar;
+use laravel::errors::Status;
 use laravel::foundation::ServiceProvider;
+use laravel::http::client::{self, PendingRequest, Response};
 use laravel::time::ExactDuration;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 const DEFAULT_API_URL: &str = "https://api.creem.io/v1";
 const DEFAULT_TEST_API_URL: &str = "https://test-api.creem.io/v1";
@@ -62,13 +69,190 @@ impl fmt::Debug for CreemConfig {
     }
 }
 
-/// The errors that configuring a Creem profile can return.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+/// The errors that configuring a Creem profile or calling the Creem API can return.
+#[derive(Clone, PartialEq, Eq, thiserror::Error, Status)]
 pub enum CreemError {
     #[error("Creem profile '{0}' not found in configuration.")]
+    #[status(500)]
     ProfileNotFound(String),
     #[error("Creem API key is required but not configured.")]
+    #[status(500)]
     MissingApiKey,
+    #[error("Creem API error with status {status}.")]
+    #[status(502)]
+    Api {
+        status: u16,
+        error: String,
+        messages: Vec<String>,
+        trace_id: Option<String>,
+        body: Option<Value>,
+    },
+    #[error("Creem API connection failed.")]
+    #[status(502)]
+    Connection,
+    #[error("Creem API response could not be decoded.")]
+    #[status(502)]
+    Decode,
+}
+
+impl fmt::Debug for CreemError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ProfileNotFound(name) => formatter.debug_tuple("ProfileNotFound").field(name).finish(),
+            Self::MissingApiKey => formatter.write_str("MissingApiKey"),
+            Self::Api { status, .. } => formatter.debug_struct("Api").field("status", status).finish(),
+            Self::Connection => formatter.write_str("Connection"),
+            Self::Decode => formatter.write_str("Decode"),
+        }
+    }
+}
+
+/// A configured client for the Creem API.
+#[derive(Clone)]
+pub struct CreemClient {
+    config: CreemConfig,
+    profile: CreemProfile,
+}
+
+impl fmt::Debug for CreemClient {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("CreemClient")
+            .field(
+                "base_url",
+                if self.profile.test_mode {
+                    &self.config.test_api_url
+                } else {
+                    &self.config.api_url
+                },
+            )
+            .field("test_mode", &self.profile.test_mode)
+            .finish()
+    }
+}
+
+impl CreemClient {
+    /// Send a `GET` request and decode the JSON response.
+    pub async fn get<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        url_parameters: &[(&str, &str)],
+        query: &[(&str, &str)],
+    ) -> Result<T, CreemError> {
+        let request = self.template().get(path).url_parameters(url_parameters).query(query);
+
+        self.send(self.with_retry(self.with_timeouts(request))).await
+    }
+
+    /// Send a `POST` request with a JSON body and decode the JSON response.
+    pub async fn post<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        url_parameters: &[(&str, &str)],
+        body: impl Serialize,
+    ) -> Result<T, CreemError> {
+        let request = self.template().post(path).url_parameters(url_parameters).json(body);
+
+        self.send(self.with_timeouts(request)).await
+    }
+
+    /// Send a `PATCH` request with a JSON body and decode the JSON response.
+    pub async fn patch<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        url_parameters: &[(&str, &str)],
+        body: impl Serialize,
+    ) -> Result<T, CreemError> {
+        let request = self.template().patch(path).url_parameters(url_parameters).json(body);
+
+        self.send(self.with_timeouts(request)).await
+    }
+
+    /// Send a `DELETE` request and decode the JSON response.
+    pub async fn delete<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        url_parameters: &[(&str, &str)],
+    ) -> Result<T, CreemError> {
+        let request = self.template().delete(path).url_parameters(url_parameters);
+
+        self.send(self.with_timeouts(request)).await
+    }
+
+    fn template(&self) -> PendingRequest {
+        let base_url = if self.profile.test_mode {
+            &self.config.test_api_url
+        } else {
+            &self.config.api_url
+        };
+        let api_key = self.profile.api_key.as_deref().unwrap_or_default();
+
+        client::base_url(base_url).header("x-api-key", api_key).accept_json()
+    }
+
+    fn with_timeouts(&self, request: PendingRequest) -> PendingRequest {
+        request
+            .timeout(self.config.timeout)
+            .total_timeout(self.config.timeout)
+            .ensure_successful()
+    }
+
+    fn with_retry(&self, request: PendingRequest) -> PendingRequest {
+        request
+            .retry(self.config.retry_times, self.config.retry_sleep)
+            .retry_when(|error, _attempt| is_retryable(error))
+    }
+
+    async fn send<T: DeserializeOwned>(&self, request: PendingRequest) -> Result<T, CreemError> {
+        match request.await {
+            Ok(response) => response.json::<T>().map_err(|_| CreemError::Decode),
+            Err(client::Error::Status(response)) => Err(api_error(&response)),
+            Err(client::Error::Decode(_)) => Err(CreemError::Decode),
+            Err(_) => Err(CreemError::Connection),
+        }
+    }
+}
+
+fn is_retryable(error: &client::Error) -> bool {
+    match error {
+        client::Error::Connection(_) => true,
+        client::Error::Status(response) => {
+            let status = response.status().as_u16();
+            status == 429 || (500..=599).contains(&status)
+        }
+        _ => false,
+    }
+}
+
+fn api_error(response: &Response) -> CreemError {
+    let status = response.status().as_u16();
+    let body = serde_json::from_slice::<Value>(response.bytes()).ok();
+    let object = body.as_ref().and_then(Value::as_object);
+
+    let error = object
+        .and_then(|object| object.get("error"))
+        .and_then(Value::as_str)
+        .unwrap_or("Error")
+        .to_owned();
+
+    let messages = match object.and_then(|object| object.get("message")) {
+        Some(Value::String(message)) => vec![message.clone()],
+        Some(Value::Array(items)) => items.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+        _ => vec!["Unknown error".to_owned()],
+    };
+
+    let trace_id = object
+        .and_then(|object| object.get("trace_id"))
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+
+    CreemError::Api {
+        status,
+        error,
+        messages,
+        trace_id,
+        body,
+    }
 }
 
 /// The Creem service with one active profile.
@@ -125,6 +309,16 @@ impl Creem {
             .api_key
             .as_deref()
             .is_some_and(|key| !key.trim().is_empty())
+    }
+
+    /// Build an HTTP client for the active profile's Creem API.
+    pub fn client(&self) -> Result<CreemClient, CreemError> {
+        let profile = checked_profile(normalize_profile(&self.profile))?;
+
+        Ok(CreemClient {
+            config: self.config.clone(),
+            profile,
+        })
     }
 }
 
