@@ -4,6 +4,7 @@ use laravel::lang;
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
+use crate::config::services::Creem;
 use crate::lang as texts;
 use crate::models::{InboxNotification, Team, TeamPolicy, TeamRole, User};
 
@@ -37,6 +38,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             teams => teams,
             team_permissions => team_permissions,
             plan => plan,
+            billing_enabled => laravel::config().section::<Creem>().is_configured(),
             // A partial reload must also get it, or the page keeps the message of the last response.
             status => inertia::always(request.session().ok().and_then(|session| session.get::<String>("status"))),
             unread_count => inertia::always(unread_count),

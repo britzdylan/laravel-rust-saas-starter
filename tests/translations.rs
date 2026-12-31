@@ -1641,6 +1641,7 @@ async fn the_plan_texts_use_the_language(app: Application) -> laravel::Result<()
                 codes["E_PLAN_REQUIRED"],
                 "[de] Your plan does not include this feature."
             );
+            assert_eq!(codes["E_BILLING"], "[de] The billing service is not available.");
             true
         });
 

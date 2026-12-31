@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::{ConvertEmptyStringsToNull, PreventRequestForgery};
@@ -7,10 +9,12 @@ use laravel::{Application, inertia, model};
 
 use crate::actions::account_deletion::ClosureSteps;
 use crate::actions::team_deletion::TeamClosureSteps;
-use crate::config::services::Proxies;
+use crate::config::services::{Creem, Proxies};
 use crate::http::envelope;
 use crate::http::middleware::{HandleInertiaRequests, add_log_context, localize};
 use crate::models::User;
+use crate::services::billing::BillingProvider;
+use crate::services::creem::CreemBilling;
 use crate::{routes, smtp};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -23,6 +27,10 @@ pub fn configure() -> ApplicationBuilder {
             app.instance(PasswordRule::min(8).max(255).letters().mixed_case().numbers());
             app.instance(ClosureSteps::default());
             app.instance(TeamClosureSteps::default());
+            app.singleton_as(async |app| {
+                let settings = app.config().section::<Creem>().clone();
+                Ok(Arc::new(CreemBilling::from_config(&settings)) as Arc<dyn BillingProvider>)
+            });
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

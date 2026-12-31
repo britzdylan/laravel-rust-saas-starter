@@ -17,6 +17,25 @@ pub struct Sentry {
     pub dsn: Option<String>,
 }
 
+#[derive(Debug, Clone, Section)]
+pub struct Creem {
+    #[env("CREEM_API_KEY")]
+    pub api_key: Option<String>,
+    #[env("CREEM_WEBHOOK_SECRET")]
+    pub webhook_secret: Option<String>,
+    #[env("CREEM_TEST_MODE", default = true)]
+    pub test_mode: bool,
+}
+
+impl Creem {
+    pub fn is_configured(&self) -> bool {
+        self.api_key
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|key| !key.is_empty())
+    }
+}
+
 /// Proxies allowed to set `X-Forwarded-*` headers, such as the reverse proxy in front of the app.
 #[derive(Debug, Clone, Section)]
 pub struct Proxies {

@@ -68,6 +68,7 @@ export interface SharedProps {
     auth: { user: User | null };
     current_team: CurrentTeam | null;
     plan: Plan | null;
+    billing_enabled: boolean;
     teams: TeamSummary[];
     team_permissions: TeamPermissions;
     status: string | null;

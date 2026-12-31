@@ -58,6 +58,7 @@ codes![
     M_NOTIFICATIONS_READ_ALL => "All notifications have been marked as read.",
     M_READY => "The application is ready.",
     E_BAD_REQUEST => "The request is not valid.",
+    E_BILLING => "The billing service is not available.",
     E_FORBIDDEN => "You don't have permission to do this.",
     E_INVALID_CREDENTIALS => "These credentials do not match our records.",
     E_INVALID_TOKEN => "This password reset token is invalid.",
