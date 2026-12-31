@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.23.0] - 2026-12-31
+
+### Added
+
+- **creem:** add the laravel-creem package with configuration and profiles (a5e4705)
+
 ## [0.22.1] - 2026-12-31
 
 ### Tests
