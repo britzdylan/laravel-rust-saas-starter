@@ -7,6 +7,7 @@ use laravel::model::{joined, update};
 use laravel::prelude::*;
 use serde::Deserialize;
 
+use crate::config::plans::{Limit, PlanLimit};
 use crate::http::handlers::team_dashboards;
 use crate::models::{Invitation, Team, TeamMembership, User};
 
@@ -46,7 +47,7 @@ pub async fn accept(
 ) -> laravel::Result<Redirect> {
     let invitation_id = invitation.id;
 
-    let team = db::transaction(async |_| -> laravel::Result<Team> {
+    let accepted = db::transaction(async |_| -> laravel::Result<Option<Team>> {
         let invitation: Invitation = Invitation::query()
             .filter(Invitation::id.eq(invitation_id))
             .lock_for_update()
@@ -69,6 +70,17 @@ pub async fn accept(
             .await?;
 
         if !already_member {
+            if let Limit::Limited(max) = team.limit(PlanLimit::Members).await? {
+                let members = db::table("team_user")
+                    .filter(col("team_id").eq(team.id))
+                    .count()
+                    .await?;
+
+                if members >= max {
+                    return Ok(None);
+                }
+            }
+
             team.users()
                 .attach((&user, joined!(TeamMembership { role: invitation.role })))
                 .await?;
@@ -81,9 +93,15 @@ pub async fn accept(
 
         invitation.delete().await?;
 
-        Ok(team)
+        Ok(Some(team))
     })
     .await?;
+
+    let Some(team) = accepted else {
+        let path = format!("/invitations/{invitation_id}/{}", params.token);
+
+        return Ok(Redirect::to(path).with("status", lang::get!("This team has reached its member limit.")));
+    };
 
     Ok(redirect!(team_dashboards::show, &team).with("status", lang::get!("You joined :team.", team = &team.name)))
 }

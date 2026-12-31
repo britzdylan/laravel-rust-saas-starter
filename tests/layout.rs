@@ -109,6 +109,7 @@ async fn a_guest_page_has_no_team(app: Application) {
         .await
         .assert_inertia()
         .equals("current_team", serde_json::Value::Null)
+        .equals("plan", serde_json::Value::Null)
         .equals("teams", serde_json::json!([]))
         .equals(
             "team_permissions",

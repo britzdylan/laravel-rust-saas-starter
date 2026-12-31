@@ -58,7 +58,7 @@ pub async fn update(team: Team, member: User, Valid(form): Valid<ChangeRole>) ->
     let changed = db::transaction(async |_| -> laravel::Result<bool> {
         lock_team(team_id).await?;
 
-        let current_role = team.role_of(&member).await?.or_abort(404)?;
+        let current_role = team.role_of_fresh(&member).await?.or_abort(404)?;
 
         if current_role == TeamRole::Owner && form.role == TeamRole::Member && owner_count(team_id).await? <= 1 {
             return Ok(false);
@@ -89,7 +89,7 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, team: Team, membe
     let removed = db::transaction(async |_| -> laravel::Result<bool> {
         lock_team(team_id).await?;
 
-        let role = team.role_of(&member).await?.or_abort(404)?;
+        let role = team.role_of_fresh(&member).await?.or_abort(404)?;
 
         if role == TeamRole::Owner && owner_count(team_id).await? <= 1 {
             return Ok(false);

@@ -18,7 +18,7 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, team: Team) -> la
             .or_abort(404)?;
 
         let user = User::find_or_fail(user.id).await?;
-        let role = team.role_of(&user).await?.or_abort(404)?;
+        let role = team.role_of_fresh(&user).await?.or_abort(404)?;
 
         if role == TeamRole::Owner && owner_count(team_id).await? <= 1 {
             return Ok(false);
