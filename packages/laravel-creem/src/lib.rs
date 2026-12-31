@@ -16,6 +16,17 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+mod customers;
+mod products;
+mod types;
+
+pub use customers::CustomerService;
+pub use products::ProductService;
+pub use types::{
+    CreateProductRequest, Customer, CustomerListRequest, Expandable, Mode, Page, Pagination, Product,
+    ProductListRequest, UpdateCustomerRequest,
+};
+
 const DEFAULT_API_URL: &str = "https://api.creem.io/v1";
 const DEFAULT_TEST_API_URL: &str = "https://test-api.creem.io/v1";
 const DEFAULT_WEBHOOK_PATH: &str = "/creem/webhook";
@@ -132,6 +143,16 @@ impl fmt::Debug for CreemClient {
 }
 
 impl CreemClient {
+    /// Product operations on this client.
+    pub fn products(&self) -> ProductService<'_> {
+        ProductService::new(self)
+    }
+
+    /// Customer operations on this client.
+    pub fn customers(&self) -> CustomerService<'_> {
+        CustomerService::new(self)
+    }
+
     /// Send a `GET` request and decode the JSON response.
     pub async fn get<T: DeserializeOwned>(
         &self,
