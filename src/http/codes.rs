@@ -64,6 +64,7 @@ codes![
     E_METHOD_NOT_ALLOWED => "This action isn't possible here.",
     E_NOT_FOUND => "We couldn't find this.",
     E_PAYLOAD_TOO_LARGE => "The request is too large.",
+    E_PLAN_REQUIRED => "Your plan does not include this feature.",
     E_SERVER_ERROR => "Something went wrong. Please try again later.",
     E_TOKEN_MISMATCH => "Your page has expired. Please load it again.",
     E_TOO_MANY_REQUESTS => "Too many requests. Please wait a moment and try again.",
