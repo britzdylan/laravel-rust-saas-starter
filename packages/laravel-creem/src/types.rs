@@ -370,6 +370,320 @@ impl Default for CustomerListRequest {
     }
 }
 
+/// A Creem checkout response.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Checkout {
+    pub id: String,
+    pub mode: Mode,
+    pub object: String,
+    pub status: Option<String>,
+    pub request_id: Option<String>,
+    pub product: Option<Expandable<Product>>,
+    pub units: Option<u32>,
+    pub custom_price: Option<u64>,
+    pub trial_period_days: Option<u32>,
+    pub order: Option<Value>,
+    pub subscription: Option<Expandable<Subscription>>,
+    pub customer: Option<Expandable<Customer>>,
+    pub custom_fields: Option<Vec<Value>>,
+    pub checkout_url: Option<String>,
+    pub success_url: Option<String>,
+    pub license_keys: Option<Vec<Value>>,
+    pub feature: Option<Value>,
+    pub metadata: Option<BTreeMap<String, Value>>,
+    pub discount: Option<Value>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+/// Request body for creating a checkout.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CreateCheckoutRequest {
+    pub product_id: Option<String>,
+    pub units: Option<u32>,
+    pub discount_code: Option<String>,
+    pub customer: Option<CheckoutCustomer>,
+    pub custom_fields: Option<Vec<Value>>,
+    pub success_url: Option<String>,
+    pub request_id: Option<String>,
+    pub metadata: Option<BTreeMap<String, Value>>,
+    pub extra: BTreeMap<String, Value>,
+}
+
+const CREATE_CHECKOUT_FIELDS: &[&str] = &[
+    "product_id",
+    "units",
+    "discount_code",
+    "customer",
+    "custom_fields",
+    "success_url",
+    "request_id",
+    "metadata",
+];
+
+impl Serialize for CreateCheckoutRequest {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+
+        serialize_optional(&mut map, "product_id", &self.product_id)?;
+        serialize_optional(&mut map, "units", &self.units)?;
+        serialize_optional(&mut map, "discount_code", &self.discount_code)?;
+        serialize_optional(&mut map, "customer", &self.customer)?;
+        serialize_optional(&mut map, "custom_fields", &self.custom_fields)?;
+        serialize_optional(&mut map, "success_url", &self.success_url)?;
+        serialize_optional(&mut map, "request_id", &self.request_id)?;
+        serialize_optional(&mut map, "metadata", &self.metadata)?;
+        serialize_extra(&mut map, &self.extra, CREATE_CHECKOUT_FIELDS)?;
+
+        map.end()
+    }
+}
+
+/// The customer fields of a checkout request.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CheckoutCustomer {
+    pub id: Option<String>,
+    pub email: Option<String>,
+    pub name: Option<String>,
+    pub extra: BTreeMap<String, Value>,
+}
+
+const CHECKOUT_CUSTOMER_FIELDS: &[&str] = &["id", "email", "name"];
+
+impl Serialize for CheckoutCustomer {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+
+        serialize_optional(&mut map, "id", &self.id)?;
+        serialize_optional(&mut map, "email", &self.email)?;
+        serialize_optional(&mut map, "name", &self.name)?;
+        serialize_extra(&mut map, &self.extra, CHECKOUT_CUSTOMER_FIELDS)?;
+
+        map.end()
+    }
+}
+
+/// The status of a Creem subscription.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SubscriptionStatus {
+    Active,
+    Trialing,
+    PastDue,
+    Unpaid,
+    Paused,
+    ScheduledCancel,
+    Canceled,
+    Unknown(String),
+}
+
+impl Serialize for SubscriptionStatus {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let value = match self {
+            Self::Active => "active",
+            Self::Trialing => "trialing",
+            Self::PastDue => "past_due",
+            Self::Unpaid => "unpaid",
+            Self::Paused => "paused",
+            Self::ScheduledCancel => "scheduled_cancel",
+            Self::Canceled => "canceled",
+            Self::Unknown(value) => value.as_str(),
+        };
+
+        serializer.serialize_str(value)
+    }
+}
+
+impl<'de> Deserialize<'de> for SubscriptionStatus {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+
+        Ok(match value.as_str() {
+            "active" => Self::Active,
+            "trialing" => Self::Trialing,
+            "past_due" => Self::PastDue,
+            "unpaid" => Self::Unpaid,
+            "paused" => Self::Paused,
+            "scheduled_cancel" => Self::ScheduledCancel,
+            "canceled" => Self::Canceled,
+            _ => Self::Unknown(value),
+        })
+    }
+}
+
+/// How a subscription cancel behaves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CancelMode {
+    #[default]
+    Scheduled,
+    Immediate,
+}
+
+impl Serialize for CancelMode {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let value = match self {
+            Self::Scheduled => "scheduled",
+            Self::Immediate => "immediate",
+        };
+
+        serializer.serialize_str(value)
+    }
+}
+
+impl<'de> Deserialize<'de> for CancelMode {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+
+        match value.as_str() {
+            "scheduled" => Ok(Self::Scheduled),
+            "immediate" => Ok(Self::Immediate),
+            _ => Err(serde::de::Error::custom(format!("unknown cancel mode: {value}"))),
+        }
+    }
+}
+
+/// How a subscription upgrade is billed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UpdateBehavior {
+    #[default]
+    ProrationChargeImmediately,
+    ProrationCharge,
+    ProrationNone,
+}
+
+impl Serialize for UpdateBehavior {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let value = match self {
+            Self::ProrationChargeImmediately => "proration-charge-immediately",
+            Self::ProrationCharge => "proration-charge",
+            Self::ProrationNone => "proration-none",
+        };
+
+        serializer.serialize_str(value)
+    }
+}
+
+impl<'de> Deserialize<'de> for UpdateBehavior {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+
+        match value.as_str() {
+            "proration-charge-immediately" => Ok(Self::ProrationChargeImmediately),
+            "proration-charge" => Ok(Self::ProrationCharge),
+            "proration-none" => Ok(Self::ProrationNone),
+            _ => Err(serde::de::Error::custom(format!("unknown update behavior: {value}"))),
+        }
+    }
+}
+
+/// A Creem subscription item.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SubscriptionItem {
+    pub id: String,
+    pub mode: Mode,
+    pub object: String,
+    pub product_id: Option<String>,
+    pub price_id: Option<String>,
+    pub units: Option<u32>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+/// A Creem subscription response.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Subscription {
+    pub id: String,
+    pub mode: Mode,
+    pub object: String,
+    pub status: SubscriptionStatus,
+    pub product: Option<Expandable<Product>>,
+    pub customer: Option<Expandable<Customer>>,
+    pub items: Option<Vec<SubscriptionItem>>,
+    pub collection_method: Option<String>,
+    pub last_transaction_id: Option<String>,
+    pub last_transaction: Option<Value>,
+    pub last_transaction_date: Option<String>,
+    pub next_transaction_date: Option<String>,
+    pub current_period_start_date: Option<String>,
+    pub current_period_end_date: Option<String>,
+    pub canceled_at: Option<String>,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
+    pub discount: Option<Value>,
+    pub metadata: Option<BTreeMap<String, Value>>,
+    pub recovered: Option<bool>,
+    pub next_charge: Option<Value>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+/// Request query for listing subscriptions.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SubscriptionListRequest {
+    pub page: u32,
+    pub page_size: u32,
+    pub extra: BTreeMap<String, Value>,
+}
+
+impl Default for SubscriptionListRequest {
+    fn default() -> Self {
+        Self {
+            page: 1,
+            page_size: 20,
+            extra: BTreeMap::new(),
+        }
+    }
+}
+
+/// Request body for updating a subscription.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UpdateSubscriptionRequest {
+    pub items: Option<Vec<UpdateSubscriptionItem>>,
+    pub update_behavior: Option<UpdateBehavior>,
+    pub extra: BTreeMap<String, Value>,
+}
+
+const UPDATE_SUBSCRIPTION_FIELDS: &[&str] = &["items", "update_behavior"];
+
+impl Serialize for UpdateSubscriptionRequest {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+
+        serialize_optional(&mut map, "items", &self.items)?;
+        serialize_optional(&mut map, "update_behavior", &self.update_behavior)?;
+        serialize_extra(&mut map, &self.extra, UPDATE_SUBSCRIPTION_FIELDS)?;
+
+        map.end()
+    }
+}
+
+/// One item of an update subscription request.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UpdateSubscriptionItem {
+    pub id: String,
+    pub product_id: Option<String>,
+    pub product_external_id: Option<String>,
+    pub price_id: Option<String>,
+    pub units: Option<u32>,
+    pub extra: BTreeMap<String, Value>,
+}
+
+const UPDATE_SUBSCRIPTION_ITEM_FIELDS: &[&str] = &["id", "product_id", "product_external_id", "price_id", "units"];
+
+impl Serialize for UpdateSubscriptionItem {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+
+        map.serialize_entry("id", &self.id)?;
+        serialize_optional(&mut map, "product_id", &self.product_id)?;
+        serialize_optional(&mut map, "product_external_id", &self.product_external_id)?;
+        serialize_optional(&mut map, "price_id", &self.price_id)?;
+        serialize_optional(&mut map, "units", &self.units)?;
+        serialize_extra(&mut map, &self.extra, UPDATE_SUBSCRIPTION_ITEM_FIELDS)?;
+
+        map.end()
+    }
+}
+
 pub(crate) fn build_list_query(
     typed: &[(&str, Option<&str>)],
     extra: &BTreeMap<String, Value>,
