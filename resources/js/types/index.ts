@@ -34,6 +34,21 @@ export interface CurrentTeam extends TeamSummary {
     personal: boolean;
 }
 
+export interface WebhookEndpoint {
+    id: number;
+    url: string;
+    events: string[];
+    enabled: boolean;
+    secret: string;
+}
+
+export interface WebhookEndpointEdit {
+    id: number;
+    url: string;
+    events: string[];
+    enabled: boolean;
+}
+
 export interface TeamPermissions {
     view: boolean;
     manage_billing: boolean;

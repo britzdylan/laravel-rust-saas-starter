@@ -11,17 +11,19 @@ use app::actions::account_deletion::{ClosureStep, ClosureSteps};
 use app::actions::team_deletion::{TeamClosureStep, TeamClosureSteps};
 use app::http::codes;
 use app::http::handlers::{account_deletions, email_changes, notification_preferences, passwords, profiles};
+use app::jobs::DeliverWebhook;
 use app::lang::{PAGE_TEXTS, date, money, number};
 use app::mail::{
     AccountDeleted, CompleteProfile, ConfirmEmailChange, EmailChangeRequested, GettingStarted, InviteYourTeam,
-    OnboardingCheckIn, PasswordChanged, ResetYourPassword, TeamInvitation, VerifyYourEmail, Welcome,
+    OnboardingCheckIn, PasswordChanged, ResetYourPassword, TeamInvitation, VerifyYourEmail, WebhookDisabled, Welcome,
 };
 use app::models::{Team, TeamMembership, TeamRole, User};
+use laravel::http::client;
 use laravel::http::client::Attachment;
 use laravel::model::joined;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::{db, lang, mail, storage};
+use laravel::{db, lang, mail, queue, storage};
 use serde_json::{Value, json};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
@@ -40,6 +42,7 @@ const FORM_MESSAGES: &[&str] = &[
     "The :attribute field confirmation does not match.",
     "These credentials do not match our records.",
     "The :attribute field must be a valid email address.",
+    "The :attribute field must be a valid URL.",
     "The :attribute field must be a file of type: :values.",
     "The :attribute field must have one of the following extensions: :values.",
     "The :attribute field must not be greater than :max bytes.",
@@ -79,6 +82,7 @@ const THROTTLED: &str = "Too many login attempts. Please try again in :seconds s
 const FIELDS: &[&str] = &[
     "avatar",
     "email",
+    "events",
     "current password",
     "first name",
     "language",
@@ -94,6 +98,7 @@ const FIELDS: &[&str] = &[
     "search",
     "sort",
     "token",
+    "url",
 ];
 
 /// A base folder with the application's own files, and with a German language made from the English
@@ -291,6 +296,18 @@ async fn each_field_error_of_each_form_uses_the_language(app: Application) -> la
         "/settings/notifications has no errors"
     );
     all.extend(messages_of(&errors));
+
+    // Webhook validation messages are web-only (no API endpoint).
+    let webhook_team = Team::factory().named("Acme").owner(&user).create().await?;
+    let webhook_path = format!("/teams/{}/webhooks", webhook_team.id);
+    let page = app
+        .post(&webhook_path)
+        .acting_as(&user)
+        .from(&webhook_path)
+        .header("accept-language", "de")
+        .form([("url", "not-a-url"), ("events[]", "member.removed")])
+        .await;
+    all.extend(messages_of(&field_errors(&page)));
 
     // Avatar upload validation messages are web-only (no API endpoint).
     let _disk = storage::fake("local")?;
@@ -1856,6 +1873,198 @@ async fn queued_email_uses_the_language_in_its_data(app: Application) -> laravel
             })
     });
     mail.assert_queued_where::<Welcome>(|sent| sent.has_to(&unset.email) && sent.subject() == "Welcome aboard");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_webhook_pages_messages_and_email_use_the_second_language(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let app_name = laravel::config().app.name.clone();
+    let app_url = laravel::config().app.url.trim_end_matches('/').to_owned();
+    let user = User::factory()
+        .state(|user, _| {
+            user.first_name("Ada")
+                .last_name("Lovelace")
+                .email("ada@example.com")
+                .locale("de")
+        })
+        .create()
+        .await?;
+    let acme = Team::factory().named("Acme").owner(&user).create().await?;
+    let team_id = acme.id;
+    let webhooks = format!("/teams/{team_id}/webhooks");
+    let first_url = "https://93.184.216.34/hook";
+
+    let page = app
+        .get(&webhooks)
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await;
+    page.assert_head().title(&format!("[de] Webhooks · {app_name}"));
+    page.assert_inertia()
+        .component("teams/Webhooks")
+        .equals("locale", "de")
+        .satisfies("translations", |texts: Value| {
+            for text in [
+                "Webhooks",
+                "Add webhook",
+                "URL",
+                "Events",
+                "Enabled",
+                "Disabled",
+                "Signing secret",
+                "Edit",
+                "Send test",
+                "Delete",
+            ] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    app.post(&webhooks)
+        .acting_as(&user)
+        .from(&webhooks)
+        .header("accept-language", "en")
+        .form([("url", first_url), ("events[]", "member.removed"), ("enabled", "1")])
+        .await
+        .assert_redirect_to(&webhooks)
+        .assert_session_has("status", "[de] The webhook endpoint has been created.");
+
+    let created_url = first_url.to_owned();
+    let endpoint_id: u64 =
+        db::query!("SELECT id FROM webhook_endpoints WHERE team_id = {team_id} AND url = {created_url}")
+            .scalar::<u64>()
+            .await?
+            .ok_or_else(|| laravel::Error::msg("missing created endpoint"))?;
+    let edit = format!("/teams/{team_id}/webhooks/{endpoint_id}/edit");
+
+    let edit_page = app.get(&edit).acting_as(&user).header("accept-language", "en").await;
+    edit_page
+        .assert_head()
+        .title(&format!("[de] Edit webhook · {app_name}"));
+    edit_page
+        .assert_inertia()
+        .component("teams/WebhookEdit")
+        .equals("locale", "de")
+        .satisfies("translations", |texts: Value| {
+            for text in ["Edit webhook", "URL", "Events", "Enabled", "Save"] {
+                assert_eq!(texts[text], format!("[de] {text}"));
+            }
+
+            true
+        });
+
+    app.post(&webhooks)
+        .acting_as(&user)
+        .from(&webhooks)
+        .header("accept-language", "en")
+        .form([("url", "not-a-url"), ("events[]", "member.removed")])
+        .await
+        .assert_redirect_to(&webhooks)
+        .assert_invalid(&["url"])
+        .assert_invalid_messages(&[("url", "[de] The [de] url field must be a valid URL.")]);
+
+    app.post(&webhooks)
+        .acting_as(&user)
+        .from(&webhooks)
+        .header("accept-language", "en")
+        .form([("url", "https://93.184.216.34/next"), ("enabled", "1")])
+        .await
+        .assert_redirect_to(&webhooks)
+        .assert_invalid(&["events"])
+        .assert_invalid_messages(&[("events", "[de] Choose at least one event.")]);
+
+    app.post(&webhooks)
+        .acting_as(&user)
+        .from(&webhooks)
+        .header("accept-language", "en")
+        .form([
+            ("url", "https://93.184.216.34/next"),
+            ("events[]", "member.created"),
+            ("enabled", "1"),
+        ])
+        .await
+        .assert_redirect_to(&webhooks)
+        .assert_invalid(&["events"])
+        .assert_invalid_messages(&[("events", "[de] The selected events is invalid.")]);
+
+    let second_url = "https://93.184.216.34/hook2";
+    app.post(format!("/teams/{team_id}/webhooks/{endpoint_id}"))
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .form([("url", second_url), ("events[]", "member.removed"), ("enabled", "1")])
+        .await
+        .assert_redirect_to(&webhooks)
+        .assert_session_has("status", "[de] The webhook endpoint has been saved.");
+
+    let ok = client::fake().with("*", 200);
+    app.post(format!("/teams/{team_id}/webhooks/{endpoint_id}/test"))
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(&webhooks)
+        .assert_session_has("status", "[de] A test webhook has been queued.");
+    drop(ok);
+
+    let delivery_id: u64 = {
+        let _queue = queue::fake();
+        app.post(format!("/teams/{team_id}/webhooks/{endpoint_id}/test"))
+            .acting_as(&user)
+            .header("accept-language", "en")
+            .await
+            .assert_redirect_to(&webhooks)
+            .assert_session_has("status", "[de] A test webhook has been queued.");
+        db::query!("SELECT id FROM webhook_deliveries WHERE endpoint_id = {endpoint_id} ORDER BY id DESC LIMIT 1")
+            .scalar::<u64>()
+            .await?
+            .ok_or_else(|| laravel::Error::msg("missing test delivery"))?
+    };
+    let failing = client::fake().with("*", 500);
+    app.job(DeliverWebhook { delivery_id })
+        .attempt(1)
+        .await
+        .assert_released_after(10.seconds());
+    app.job(DeliverWebhook { delivery_id })
+        .attempt(2)
+        .await
+        .assert_released_after(60.seconds());
+    app.job(DeliverWebhook { delivery_id })
+        .attempt(3)
+        .await
+        .assert_succeeded();
+    drop(failing);
+
+    let queued = mail.queued::<WebhookDisabled>();
+    assert_eq!(queued.len(), 1);
+    let sent = &queued[0];
+    assert!(sent.has_to(&user.email));
+    assert_eq!(sent.subject(), "[de] A webhook endpoint was turned off");
+    let html = sent.html().expect("HTML part");
+    let text = sent.text().expect("text part");
+    assert_eq!(untranslated(html, &app_name), Vec::<&str>::new());
+    for expected in [
+        "[de] Webhook endpoint turned off",
+        "[de] A webhook endpoint for Acme stopped working after repeated failures and was turned off.",
+        "[de] Open webhooks",
+    ] {
+        assert!(html.contains(expected), "HTML missing `{expected}`");
+        assert!(text.contains(expected), "text missing `{expected}`");
+    }
+    let webhooks_url = format!("{app_url}/teams/{team_id}/webhooks");
+    assert_eq!(sent.mailable().team_name, "Acme");
+    assert_eq!(sent.mailable().webhooks_url, webhooks_url);
+    assert!(html.contains(&webhooks_url));
+    assert!(text.contains(&webhooks_url));
+
+    app.delete(format!("/teams/{team_id}/webhooks/{endpoint_id}"))
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(&webhooks)
+        .assert_session_has("status", "[de] The webhook endpoint has been deleted.");
 
     Ok(())
 }

@@ -5,7 +5,7 @@ use crate::http::handlers::{
     account_deletions, api_keys, appearance, avatars, dashboard, email_changes, email_verifications,
     invitation_responses, invitations, notification_preferences, password_reset_links, password_resets, passwords,
     profiles, registrations, sessions, team_dashboards, team_members, team_memberships, team_settings, team_switches,
-    teams, welcome,
+    teams, webhook_endpoints, webhook_tests, welcome,
 };
 use crate::http::limits;
 use crate::http::middleware::team;
@@ -75,6 +75,12 @@ pub fn routes(route: &mut Router) {
                         .post("/teams/{team}/invitations/{invitation}/resend", invitations::resend)
                         .middleware(limits::invitation_resends());
                     route.delete("/teams/{team}/invitations/{invitation}", invitations::destroy);
+                    route.get("/teams/{team}/webhooks", webhook_endpoints::index);
+                    route.post("/teams/{team}/webhooks", webhook_endpoints::store);
+                    route.get("/teams/{team}/webhooks/{endpoint}/edit", webhook_endpoints::edit);
+                    route.post("/teams/{team}/webhooks/{endpoint}", webhook_endpoints::update);
+                    route.delete("/teams/{team}/webhooks/{endpoint}", webhook_endpoints::destroy);
+                    route.post("/teams/{team}/webhooks/{endpoint}/test", webhook_tests::store);
                 });
                 route.get("/invitations/{invitation}/{token}", invitation_responses::show);
                 route.post("/invitations/{invitation}/{token}/accept", invitation_responses::accept);

@@ -55,6 +55,12 @@ export default function TeamSwitcher() {
                 >
                     {t('Members')}
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                    render={<Link href={`/teams/${current_team.id}/webhooks`} />}
+                    onClick={() => setOpenMobile(false)}
+                >
+                    {t('Webhooks')}
+                </DropdownMenuItem>
                 {team_permissions.update && (
                     <DropdownMenuItem
                         render={<Link href={`/teams/${current_team.id}/settings`} />}

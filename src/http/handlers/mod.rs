@@ -22,4 +22,6 @@ pub mod team_memberships;
 pub mod team_settings;
 pub mod team_switches;
 pub mod teams;
+pub mod webhook_endpoints;
+pub mod webhook_tests;
 pub mod welcome;
