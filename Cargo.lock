@@ -2805,7 +2805,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-playground"
-version = "0.24.0"
+version = "0.25.0"
 dependencies = [
  "hmac",
  "icu_datetime",
