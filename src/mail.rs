@@ -243,3 +243,10 @@ pub struct OnboardingCheckIn {
     pub first_name: String,
     pub dashboard_url: String,
 }
+
+#[derive(Mailable)]
+#[mail(subject = "A webhook endpoint was turned off", view = "mail.webhook-disabled")]
+pub struct WebhookDisabled {
+    pub team_name: String,
+    pub webhooks_url: String,
+}

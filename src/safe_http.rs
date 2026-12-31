@@ -46,17 +46,30 @@ impl fmt::Display for SafeHttpError {
 impl std::error::Error for SafeHttpError {}
 
 pub async fn get(url: &str) -> Result<SafeResponse, SafeHttpError> {
+    request(url, None).await
+}
+
+pub async fn post(url: &str, body: &[u8], headers: &[(&str, &str)]) -> Result<SafeResponse, SafeHttpError> {
+    request(url, Some(PostPayload { body, headers })).await
+}
+
+struct PostPayload<'a> {
+    body: &'a [u8],
+    headers: &'a [(&'a str, &'a str)],
+}
+
+async fn request(url: &str, payload: Option<PostPayload<'_>>) -> Result<SafeResponse, SafeHttpError> {
     let url = Url::parse(url).map_err(|_| SafeHttpError::InvalidUrl)?;
     let settings = laravel::config().section::<SafeHttp>().clone();
     let limit = Duration::from(settings.timeout);
 
-    match tokio::time::timeout(limit, send(url, settings)).await {
+    match tokio::time::timeout(limit, send(url, settings, payload)).await {
         Ok(result) => result,
         Err(_) => Err(SafeHttpError::Timeout),
     }
 }
 
-async fn send(url: Url, settings: SafeHttp) -> Result<SafeResponse, SafeHttpError> {
+async fn send(url: Url, settings: SafeHttp, payload: Option<PostPayload<'_>>) -> Result<SafeResponse, SafeHttpError> {
     let scheme = url.scheme();
     if !matches!(scheme, "http" | "https") {
         return Err(SafeHttpError::SchemeNotAllowed);
@@ -98,15 +111,20 @@ async fn send(url: Url, settings: SafeHttp) -> Result<SafeResponse, SafeHttpErro
     }
 
     let domain = is_domain.then(|| host.to_owned());
-    let request = client::get(url.as_str())
-        .timeout(settings.timeout)
-        .configure_transport(move |transport| {
-            let transport = transport.redirect(Policy::none()).no_proxy();
-            match &domain {
-                Some(domain) => transport.resolve_to_addrs(domain, &addresses),
-                None => transport,
-            }
-        });
+    let request = match payload {
+        Some(PostPayload { body, headers }) => client::post(url.as_str())
+            .body(body.to_vec(), "application/json")
+            .headers(headers.iter().copied()),
+        None => client::get(url.as_str()),
+    }
+    .timeout(settings.timeout)
+    .configure_transport(move |transport| {
+        let transport = transport.redirect(Policy::none()).no_proxy();
+        match &domain {
+            Some(domain) => transport.resolve_to_addrs(domain, &addresses),
+            None => transport,
+        }
+    });
 
     let response = request.stream().await.map_err(map_error)?;
 

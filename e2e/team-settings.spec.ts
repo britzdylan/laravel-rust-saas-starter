@@ -238,8 +238,9 @@ test('US1 to US4 the team switcher, team creation, settings and deletion', async
             const menu = await openTeamMenu(page, 'Ada Lovelace');
             await expectTeamItem(menu, 'Ada Lovelace', true);
             await expectTeamItem(menu, 'Members', false);
+            await expectTeamItem(menu, 'Webhooks', false);
             await expectTeamItem(menu, 'Team settings', false);
-            await expectMenuOrder(menu, ['Members', 'Team settings', 'Create team']);
+            await expectMenuOrder(menu, ['Members', 'Webhooks', 'Team settings', 'Create team']);
             await menu.getByRole('menuitem', { name: 'Create team', exact: true }).click();
 
             await expect(page).toHaveURL('/teams/create');
@@ -306,9 +307,10 @@ test('US1 to US4 the team switcher, team creation, settings and deletion', async
             await expectTeamItem(menu, 'Acme', true);
             await expectTeamItem(menu, 'Ada Lovelace', false);
             await expectTeamItem(menu, 'Members', false);
+            await expectTeamItem(menu, 'Webhooks', false);
             await expectTeamItem(menu, 'Team settings', false);
             await expectTeamItem(menu, 'Create team', false);
-            await expectMenuOrder(menu, ['Members', 'Team settings', 'Create team']);
+            await expectMenuOrder(menu, ['Members', 'Webhooks', 'Team settings', 'Create team']);
 
             await menu.getByRole('menuitem', { name: 'Ada Lovelace', exact: true }).click();
             await expect(page).toHaveURL(`/teams/${adaPersonal.id}/dashboard`);
@@ -348,6 +350,8 @@ test('US1 to US4 the team switcher, team creation, settings and deletion', async
             await expect(menu.getByRole('menuitem', { name: 'Ada Lovelace', exact: true })).toBeFocused();
             await page.keyboard.press('ArrowDown');
             await expect(menu.getByRole('menuitem', { name: 'Members', exact: true })).toBeFocused();
+            await page.keyboard.press('ArrowDown');
+            await expect(menu.getByRole('menuitem', { name: 'Webhooks', exact: true })).toBeFocused();
             await page.keyboard.press('ArrowDown');
             await expect(menu.getByRole('menuitem', { name: 'Team settings', exact: true })).toBeFocused();
             await page.keyboard.press('ArrowDown');
@@ -444,9 +448,10 @@ test('US1 to US4 the team switcher, team creation, settings and deletion', async
             await expectTeamItem(menu, 'Acme', false);
             await expectTeamItem(menu, 'Grace Hopper', true);
             await expectTeamItem(menu, 'Members', false);
+            await expectTeamItem(menu, 'Webhooks', false);
             await expectTeamItem(menu, 'Team settings', false);
             await expectTeamItem(menu, 'Create team', false);
-            await expectMenuOrder(menu, ['Members', 'Team settings', 'Create team']);
+            await expectMenuOrder(menu, ['Members', 'Webhooks', 'Team settings', 'Create team']);
 
             await menu.getByRole('menuitem', { name: 'Acme', exact: true }).click();
             await expect(page).toHaveURL(`/teams/${acmeId}/dashboard`);
@@ -456,9 +461,10 @@ test('US1 to US4 the team switcher, team creation, settings and deletion', async
             await expectTeamItem(menu, 'Acme', true);
             await expectTeamItem(menu, 'Grace Hopper', false);
             await expectTeamItem(menu, 'Members', false);
+            await expect(menu.getByRole('menuitem', { name: 'Webhooks', exact: true })).toBeVisible();
             await expect(menu.getByRole('menuitem', { name: 'Team settings', exact: true })).toHaveCount(0);
             await expect(menu.getByRole('menuitem', { name: 'Create team', exact: true })).toBeVisible();
-            await expectMenuOrder(menu, ['Members', 'Create team']);
+            await expectMenuOrder(menu, ['Members', 'Webhooks', 'Create team']);
 
             await page.goto(`/teams/${acmeId}/settings`);
             await expect(page.getByText('403', { exact: true })).toBeVisible();

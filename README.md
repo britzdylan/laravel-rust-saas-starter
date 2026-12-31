@@ -108,6 +108,92 @@ npm run services:down
 - `API_KEY_PREFIX` is the start of each new API key. The default is `sk_`. A change affects only new keys.
 - If port 5432 is not free, set `POSTGRES_PORT` and put the same port in `DATABASE_URL`.
 
+## Webhook signature verification
+
+Each webhook delivery is an HTTP `POST` with a JSON body. A receiver verifies the signature before it
+trusts the request:
+
+1. Keep the endpoint's signing secret from the `Signing secret` display on the team's Webhooks page.
+   Use the whole displayed string, including the `whsec_` prefix, as UTF-8 key bytes.
+2. Read the raw request body bytes. Do not parse and re-serialize the JSON before verifying.
+3. Read `X-Webhook-Timestamp` as decimal Unix seconds. Reject the request when it differs from the
+   receiver's current Unix time by more than 300 seconds.
+4. Build the signed bytes `timestamp + "." + body` (the ASCII timestamp header text, one dot, then
+   the exact body bytes).
+5. Compute HMAC-SHA256 over those bytes with the secret and encode it as 64 lowercase hex
+   characters. The expected header is `sha256=` followed by that hex string.
+6. Compare the expected header with `X-Webhook-Signature` using a constant-time comparison. Accept
+   only an exact match; reject otherwise.
+7. Use `X-Webhook-Id` as the idempotency key to process each delivery once. `X-Webhook-Event` names
+   the event.
+
+### Headers
+
+| Header | Value |
+| --- | --- |
+| `Content-Type` | `application/json` |
+| `X-Webhook-Id` | decimal delivery ID |
+| `X-Webhook-Event` | event name (`member.removed` or `webhook.test`) |
+| `X-Webhook-Timestamp` | Unix seconds of the attempt, decimal |
+| `X-Webhook-Signature` | `sha256=` followed by the lowercase hex HMAC-SHA256 of `<timestamp>.<raw body>` |
+
+### Node.js example
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { createServer } from "node:http";
+
+const secret = process.env.WEBHOOK_SECRET;
+const seen = new Set();
+
+createServer((request, response) => {
+  const chunks = [];
+  request.on("data", (chunk) => chunks.push(chunk));
+  request.on("end", () => {
+    const body = Buffer.concat(chunks);
+    const timestamp = request.headers["x-webhook-timestamp"];
+    const signature = request.headers["x-webhook-signature"];
+    const id = request.headers["x-webhook-id"];
+    const event = request.headers["x-webhook-event"];
+
+    const now = Math.floor(Date.now() / 1000);
+    if (!timestamp || Math.abs(now - Number(timestamp)) > 300) {
+      response.writeHead(400).end("stale timestamp");
+      return;
+    }
+
+    const signed = Buffer.concat([
+      Buffer.from(timestamp + ".", "utf8"),
+      body,
+    ]);
+    const expected =
+      "sha256=" +
+      createHmac("sha256", Buffer.from(secret, "utf8"))
+        .update(signed)
+        .digest("hex");
+
+    const expectedBytes = Buffer.from(expected, "utf8");
+    const signatureBytes = Buffer.from(signature ?? "", "utf8");
+    if (
+      expectedBytes.length !== signatureBytes.length ||
+      !timingSafeEqual(expectedBytes, signatureBytes)
+    ) {
+      response.writeHead(401).end("invalid signature");
+      return;
+    }
+
+    if (seen.has(id)) {
+      response.writeHead(200).end();
+      return;
+    }
+    seen.add(id);
+
+    console.log("accepted", event, id);
+    response.writeHead(200).end();
+  });
+}).listen(3000);
+```
+
 ## Checks
 
 CI is off while the product is in early development, so run the checks on your computer. The services must run for the
