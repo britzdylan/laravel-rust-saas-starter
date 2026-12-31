@@ -5,7 +5,8 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::User;
+use crate::config::plans::{Limit, Plan, PlanLimit, Plans};
+use crate::models::{Subscription, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -47,6 +48,36 @@ impl Team {
             .filter(col("team_id").eq(self.id) & col("user_id").eq(user.id))
             .value("role")
             .await
+    }
+
+    pub async fn plan(&self) -> laravel::Result<Plan> {
+        let Some(subscription) = Subscription::active_for_team(self.id).await? else {
+            return Ok(Plans::default_plan());
+        };
+
+        match laravel::config()
+            .section::<Plans>()
+            .plan_for_product_id(&subscription.product_id)
+        {
+            Some(plan) => Ok(plan),
+            None => {
+                tracing::warn!(
+                    product_id = subscription.product_id.as_str(),
+                    team_id = self.id,
+                    "Unknown Creem product id; using the default plan"
+                );
+
+                Ok(Plans::default_plan())
+            }
+        }
+    }
+
+    pub async fn permits(&self, feature: &str) -> laravel::Result<bool> {
+        Ok(self.plan().await?.permits(feature))
+    }
+
+    pub async fn limit(&self, limit: PlanLimit) -> laravel::Result<Limit> {
+        Ok(self.plan().await?.limit(limit))
     }
 }
 

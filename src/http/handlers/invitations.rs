@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::actions;
+use crate::config::plans::{Limit, PlanLimit};
 use crate::http::handlers::team_settings;
 use crate::http::limits;
 use crate::models::{Invitation, Team, TeamPolicy, TeamRole, User};
@@ -42,6 +43,17 @@ pub async fn store(
 
     if already_invited {
         invalid!(email => lang::get!("An invitation has already been sent to this email address."));
+    }
+
+    if let Limit::Limited(max) = team.limit(PlanLimit::Members).await? {
+        let count = db::table("team_user")
+            .filter(col("team_id").eq(team.id))
+            .count()
+            .await?;
+
+        if count >= max {
+            invalid!(email => lang::get!("This team has reached its member limit."));
+        }
     }
 
     limits::email_to(&email).await?;

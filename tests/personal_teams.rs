@@ -9,6 +9,7 @@ use laravel::testing::prelude::*;
 const PASSWORD: &str = "Secret123";
 const TEAMS_MIGRATION: &str = "2026_12_30_000003_create_teams_table";
 const INVITATIONS_MIGRATION: &str = "2026_12_30_000004_create_invitations_table";
+const SUBSCRIPTIONS_MIGRATION: &str = "2026_12_30_000005_create_subscriptions_table";
 
 fn base_database_url() -> String {
     Env::from_process()
@@ -98,19 +99,22 @@ async fn migrate_to_pre_teams_state(target: &Application) -> laravel::Result<()>
     target.command("migrate --force").await.assert_successful();
 
     execute(target, "ALTER TABLE users DROP COLUMN current_team_id".to_owned()).await?;
+    execute(target, "DROP TABLE subscriptions".to_owned()).await?;
     execute(target, "DROP TABLE invitations".to_owned()).await?;
     execute(target, "DROP TABLE team_user".to_owned()).await?;
     execute(target, "DROP TABLE teams".to_owned()).await?;
     execute(
         target,
         format!(
-            "DELETE FROM migrations WHERE migration IN ({}, {})",
+            "DELETE FROM migrations WHERE migration IN ({}, {}, {})",
             sql_literal(TEAMS_MIGRATION),
-            sql_literal(INVITATIONS_MIGRATION)
+            sql_literal(INVITATIONS_MIGRATION),
+            sql_literal(SUBSCRIPTIONS_MIGRATION)
         ),
     )
     .await?;
 
+    assert!(!table_exists(target, "subscriptions").await?);
     assert!(!table_exists(target, "invitations").await?);
     assert!(!table_exists(target, "teams").await?);
     assert!(!table_exists(target, "team_user").await?);
@@ -519,6 +523,7 @@ async fn a_failed_backfill_rolls_back_the_teams_migration_and_can_run_again(_app
         failed.assert_failed();
 
         assert!(!teams_migration_recorded(&target).await?);
+        assert!(!table_exists(&target, "subscriptions").await?);
         assert!(!table_exists(&target, "teams").await?);
         assert!(!table_exists(&target, "team_user").await?);
         assert!(!column_exists(&target, "users", "current_team_id").await?);

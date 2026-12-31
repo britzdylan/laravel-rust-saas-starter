@@ -1,6 +1,7 @@
 mod handle_inertia_requests;
 mod locale;
 mod log_context;
+pub mod plan;
 pub mod team;
 
 pub use handle_inertia_requests::HandleInertiaRequests;

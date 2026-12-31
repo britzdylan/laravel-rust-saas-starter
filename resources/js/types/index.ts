@@ -34,6 +34,14 @@ export interface CurrentTeam extends TeamSummary {
     personal: boolean;
 }
 
+export interface Plan {
+    name: string;
+    features: string[];
+    limits: {
+        members: number | 'unlimited';
+    };
+}
+
 export interface TeamPermissions {
     view: boolean;
     manage_billing: boolean;
@@ -46,6 +54,7 @@ export interface SharedProps {
     name: string;
     auth: { user: User | null };
     current_team: CurrentTeam | null;
+    plan: Plan | null;
     teams: TeamSummary[];
     team_permissions: TeamPermissions;
     status: string | null;

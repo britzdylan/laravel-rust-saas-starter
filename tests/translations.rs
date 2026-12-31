@@ -16,8 +16,9 @@ use app::mail::{
     AccountDeleted, CompleteProfile, ConfirmEmailChange, EmailChangeRequested, GettingStarted, InviteYourTeam,
     OnboardingCheckIn, PasswordChanged, ResetYourPassword, TeamInvitation, VerifyYourEmail, Welcome,
 };
-use app::models::{Team, User};
+use app::models::{Team, TeamMembership, TeamRole, User};
 use laravel::http::client::Attachment;
+use laravel::model::joined;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::{db, lang, mail, storage};
@@ -1486,6 +1487,99 @@ async fn the_invitation_page_email_and_messages_use_the_inviter_language(app: Ap
         .await
         .assert_redirect_to("/dashboard")
         .assert_session_has("status", "[de] You declined the invitation.");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_plan_messages_use_the_language(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let owner = User::factory()
+        .state(|user, _| {
+            user.first_name("Ada")
+                .last_name("Lovelace")
+                .email("ada@example.com")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+    let member = User::factory()
+        .state(|user, _| user.email("member@example.com"))
+        .create()
+        .await?;
+    let target = User::factory()
+        .state(|user, _| {
+            user.first_name("Grace")
+                .last_name("Hopper")
+                .email("grace@example.com")
+                .locale("de")
+                .password("Secret123")
+        })
+        .create()
+        .await?;
+    let third = User::factory()
+        .state(|user, _| user.email("third@example.com"))
+        .create()
+        .await?;
+    let acme = Team::factory()
+        .named("Acme")
+        .owner(&owner)
+        .member(&member)
+        .create()
+        .await?;
+    let settings = format!("/teams/{}/settings", acme.id);
+    let invitations_url = format!("/teams/{}/invitations", acme.id);
+
+    app.get("/login")
+        .header("accept-language", "de")
+        .await
+        .assert_inertia()
+        .component("auth/Login")
+        .satisfies("codes", |codes: Value| {
+            codes["E_PLAN_REQUIRED"] == "[de] Your plan does not include this feature."
+        });
+
+    app.post(&invitations_url)
+        .acting_as(&owner)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("email", target.email.as_str())])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_session_has("status", "[de] The invitation has been sent.");
+
+    acme.users()
+        .attach((&third, joined!(TeamMembership { role: TeamRole::Member })))
+        .await?;
+
+    app.post(&invitations_url)
+        .acting_as(&owner)
+        .from(&settings)
+        .header("accept-language", "en")
+        .form([("email", "new@example.com")])
+        .await
+        .assert_redirect_to(&settings)
+        .assert_invalid(&["email"])
+        .assert_invalid_messages(&[("email", "[de] This team has reached its member limit.")]);
+
+    let link = mail
+        .queued::<TeamInvitation>()
+        .into_iter()
+        .rev()
+        .find(|sent| sent.has_to("grace@example.com"))
+        .ok_or_else(|| laravel::Error::msg("missing Grace invitation email"))?
+        .mailable()
+        .url
+        .clone();
+    let invitation_path = common::path_of(&link);
+
+    app.post(format!("{invitation_path}/accept"))
+        .acting_as(&target)
+        .header("accept-language", "en")
+        .await
+        .assert_redirect_to(&invitation_path)
+        .assert_session_has("status", "[de] This team has reached its member limit.");
 
     Ok(())
 }

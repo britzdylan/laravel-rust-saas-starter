@@ -16,9 +16,9 @@ impl inertia::Middleware for HandleInertiaRequests {
             Some(user) => InboxNotification::unread_count(user.id).await?,
             None => 0,
         };
-        let (current_team, teams, team_permissions) = match &user {
+        let (current_team, teams, team_permissions, plan) = match &user {
             Some(user) => team_props(request, user).await?,
-            None => (Value::Null, json!([]), no_permissions()),
+            None => (Value::Null, json!([]), no_permissions(), Value::Null),
         };
         let user = user
             .map(|user| {
@@ -36,6 +36,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             current_team => current_team,
             teams => teams,
             team_permissions => team_permissions,
+            plan => plan,
             // A partial reload must also get it, or the page keeps the message of the last response.
             status => inertia::always(request.session().ok().and_then(|session| session.get::<String>("status"))),
             unread_count => inertia::always(unread_count),
@@ -57,8 +58,12 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 }
 
-async fn team_props(request: &Request, user: &User) -> laravel::Result<(Value, Value, Value)> {
+async fn team_props(request: &Request, user: &User) -> laravel::Result<(Value, Value, Value, Value)> {
     let current = request_team(request, user).await?;
+    let plan = match &current {
+        Some((team, _)) => serde_json::to_value(team.plan().await?)?,
+        None => Value::Null,
+    };
     let team_permissions = match &current {
         Some((team, _)) => json!({
             "view": user.can(TeamPolicy::view, team).await?,
@@ -91,7 +96,7 @@ async fn team_props(request: &Request, user: &User) -> laravel::Result<(Value, V
         .map(|(id, name, role)| json!({ "id": id, "name": name, "role": role }))
         .collect::<Vec<_>>();
 
-    Ok((current_team, json!(teams), team_permissions))
+    Ok((current_team, json!(teams), team_permissions, plan))
 }
 
 async fn request_team(request: &Request, user: &User) -> laravel::Result<Option<(Team, TeamRole)>> {
