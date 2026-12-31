@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.26.0] - 2026-12-31
+
+### Added
+
+- **creem:** add checkouts and subscriptions (65c7195)
+
 ## [0.25.0] - 2026-12-31
 
 ### Added
