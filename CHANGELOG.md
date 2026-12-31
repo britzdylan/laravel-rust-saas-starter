@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.25.0] - 2026-12-31
+
+### Added
+
+- **creem:** add products and customers (3d1c1df)
+
 ## [0.24.0] - 2026-12-31
 
 ### Added
