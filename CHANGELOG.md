@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.24.0] - 2026-12-31
+
+### Added
+
+- **creem:** add the HTTP client and the API errors (90bc6c5)
+
 ## [0.23.0] - 2026-12-31
 
 ### Added
