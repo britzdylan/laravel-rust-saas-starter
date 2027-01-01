@@ -9,6 +9,8 @@ pub enum SubscriptionStatus {
     Active,
     Trialing,
     Paid,
+    PastDue,
+    Unpaid,
     Paused,
     Expired,
     Canceled,
@@ -28,6 +30,8 @@ pub struct Subscription {
     pub creem_subscription_id: String,
     pub product_id: String,
     pub status: SubscriptionStatus,
+    pub last_event_id: Option<String>,
+    pub last_event_at: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

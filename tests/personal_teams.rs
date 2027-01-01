@@ -12,6 +12,7 @@ const INVITATIONS_MIGRATION: &str = "2026_12_30_000004_create_invitations_table"
 const SUBSCRIPTIONS_MIGRATION: &str = "2026_12_30_000005_create_subscriptions_table";
 const API_KEYS_MIGRATION: &str = "2026_12_31_000000_create_api_keys_table";
 const WEBHOOKS_MIGRATION: &str = "2026_12_31_000000_create_webhook_tables";
+const UPDATE_SUBSCRIPTIONS_MIGRATION: &str = "2027_01_01_000000_update_subscriptions_table";
 
 fn base_database_url() -> String {
     Env::from_process()
@@ -111,12 +112,13 @@ async fn migrate_to_pre_teams_state(target: &Application) -> laravel::Result<()>
     execute(
         target,
         format!(
-            "DELETE FROM migrations WHERE migration IN ({}, {}, {}, {}, {})",
+            "DELETE FROM migrations WHERE migration IN ({}, {}, {}, {}, {}, {})",
             sql_literal(TEAMS_MIGRATION),
             sql_literal(INVITATIONS_MIGRATION),
             sql_literal(SUBSCRIPTIONS_MIGRATION),
             sql_literal(API_KEYS_MIGRATION),
-            sql_literal(WEBHOOKS_MIGRATION)
+            sql_literal(WEBHOOKS_MIGRATION),
+            sql_literal(UPDATE_SUBSCRIPTIONS_MIGRATION)
         ),
     )
     .await?;

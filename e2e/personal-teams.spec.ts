@@ -24,6 +24,7 @@ const INVITATIONS_MIGRATION = '2026_12_30_000004_create_invitations_table';
 const SUBSCRIPTIONS_MIGRATION = '2026_12_30_000005_create_subscriptions_table';
 const API_KEYS_MIGRATION = '2026_12_31_000000_create_api_keys_table';
 const WEBHOOKS_MIGRATION = '2026_12_31_000000_create_webhook_tables';
+const UPDATE_SUBSCRIPTIONS_MIGRATION = '2027_01_01_000000_update_subscriptions_table';
 
 async function expectFieldError(page: Page, control: Locator, message: string): Promise<void> {
     const error = page.getByText(message, { exact: true });
@@ -112,7 +113,7 @@ function preparePreTeams(prefix: string): Fixture {
     executeSql(url, 'DROP TABLE teams');
     executeSql(
         url,
-        `DELETE FROM migrations WHERE migration IN (${sqlString(TEAMS_MIGRATION)}, ${sqlString(INVITATIONS_MIGRATION)}, ${sqlString(SUBSCRIPTIONS_MIGRATION)}, ${sqlString(API_KEYS_MIGRATION)}, ${sqlString(WEBHOOKS_MIGRATION)})`,
+        `DELETE FROM migrations WHERE migration IN (${sqlString(TEAMS_MIGRATION)}, ${sqlString(INVITATIONS_MIGRATION)}, ${sqlString(SUBSCRIPTIONS_MIGRATION)}, ${sqlString(API_KEYS_MIGRATION)}, ${sqlString(WEBHOOKS_MIGRATION)}, ${sqlString(UPDATE_SUBSCRIPTIONS_MIGRATION)})`,
     );
 
     const suffix = randomUUID().replaceAll('-', '').slice(0, 8);
@@ -524,7 +525,7 @@ test('US2 existing customers keep their accounts and get personal teams', async 
             expect(
                 scalarInt(
                     fixture.url,
-                    `SELECT COUNT(*) FROM migrations WHERE migration IN (${sqlString(TEAMS_MIGRATION)}, ${sqlString(INVITATIONS_MIGRATION)}, ${sqlString(SUBSCRIPTIONS_MIGRATION)}, ${sqlString(WEBHOOKS_MIGRATION)})`,
+                    `SELECT COUNT(*) FROM migrations WHERE migration IN (${sqlString(TEAMS_MIGRATION)}, ${sqlString(INVITATIONS_MIGRATION)}, ${sqlString(SUBSCRIPTIONS_MIGRATION)}, ${sqlString(WEBHOOKS_MIGRATION)}, ${sqlString(UPDATE_SUBSCRIPTIONS_MIGRATION)})`,
                 ),
             ).toBe(0);
             expect(scalarInt(fixture.url, 'SELECT COUNT(*) FROM users')).toBe(2);
