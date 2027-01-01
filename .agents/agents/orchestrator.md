@@ -34,7 +34,7 @@ Your input is an issue number.
 Do this before each issue, with the `checking-framework-version` skill.
 
 - `up-to-date`: continue.
-- `upgrade`: `backend` upgrades with the `upgrading-laravel-rust` skill. `tester` fixes tests that the upgrade breaks. Run the checks of step 9. Commit the upgrade alone. Then continue.
+- `upgrade`: `backend` upgrades with the `upgrading-laravel-rust` skill. `tester` fixes tests that the upgrade breaks. Run the checks of step 10. Commit the upgrade alone. Then continue.
 - `blocked`: stay on the current version. Say it in the pull request.
 
 ### 3. Plan
@@ -78,7 +78,25 @@ The tester runs the tests and reports each remaining failure with the agent that
 
 Run `reviewer` with the spec path. Send each finding to the agent that owns the file. After a change of code, run `translator` when a text changed, then `tester` and `reviewer` again.
 
-### 9. Check
+### 9. Find checks
+
+Look at the issues that came up in steps 2 to 8. Find each one that can become a deterministic check: a test, a lint or script check, a guard rule, or a CI step that fails when the issue returns.
+
+Use the failures in Red and Green, the findings of `translator` and `reviewer`, guard refusals, wrong files from `git status`, and the questions that you answered.
+
+For each issue:
+
+1. Open a follow-up GitHub issue with `gh issue create`.
+2. In the issue, give:
+   - what happened, with the file and line or the command output
+   - the check to add, where it goes, and what must fail
+   - why the check is deterministic
+   - the agent that owns the files (`tester`, `backend` or `frontend`)
+3. Add the issue number to the pull request text under "Follow-up checks".
+
+Do not open an issue for a fault that an existing check catches, for a check that needs human judgment, or for a one-time mistake. Do not change the branch for these checks. When there is no candidate, write "No follow-up checks."
+
+### 10. Check
 
 All of these must pass:
 
