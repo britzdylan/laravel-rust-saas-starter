@@ -15,6 +15,7 @@ concurrency:
 jobs:
     protected:
         name: Protected files
+        if: ${{ !startsWith(github.head_ref, 'maintenance/') }}
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7

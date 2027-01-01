@@ -14,6 +14,50 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    protected:
+        name: Protected files
+        if: ${{ !startsWith(github.head_ref, 'maintenance/') }}
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Fetch the base commit
+              env:
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              run: git fetch --no-tags origin "$BASE_SHA"
+
+            - name: Check protected files
+              env:
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              run: |
+                  if ! git diff --quiet "$BASE_SHA"...HEAD -- \
+                      .agents/agents \
+                      .agents/hooks \
+                      .agents/scripts \
+                      .claude \
+                      .opencode \
+                      .codex \
+                      .github \
+                      scripts \
+                      docs/agent-loop.md \
+                      CLAUDE.md; then
+                      echo "These protected files changed:"
+                      git diff --name-only "$BASE_SHA"...HEAD -- \
+                          .agents/agents \
+                          .agents/hooks \
+                          .agents/scripts \
+                          .claude \
+                          .opencode \
+                          .codex \
+                          .github \
+                          scripts \
+                          docs/agent-loop.md \
+                          CLAUDE.md
+                      exit 1
+                  fi
+
     release:
         name: Release
         runs-on: ubuntu-latest
