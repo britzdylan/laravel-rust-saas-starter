@@ -24,6 +24,7 @@ mod products;
 mod subscriptions;
 mod transactions;
 mod types;
+mod webhooks;
 
 pub use checkouts::CheckoutService;
 pub use customers::CustomerService;
@@ -39,6 +40,7 @@ pub use types::{
     SubscriptionItem, SubscriptionListRequest, SubscriptionStatus, Transaction, TransactionListRequest, UpdateBehavior,
     UpdateCustomerRequest, UpdateSubscriptionItem, UpdateSubscriptionRequest,
 };
+pub use webhooks::{sign_creem_webhook, verify_creem_webhook};
 
 const DEFAULT_API_URL: &str = "https://api.creem.io/v1";
 const DEFAULT_TEST_API_URL: &str = "https://test-api.creem.io/v1";
@@ -102,6 +104,9 @@ pub enum CreemError {
     #[error("Creem API key is required but not configured.")]
     #[status(500)]
     MissingApiKey,
+    #[error("Creem webhook secret is required but not configured for profile '{0}'.")]
+    #[status(500)]
+    MissingWebhookSecret(String),
     #[error("Creem API error with status {status}.")]
     #[status(502)]
     Api {
@@ -127,6 +132,9 @@ impl fmt::Debug for CreemError {
         match self {
             Self::ProfileNotFound(name) => formatter.debug_tuple("ProfileNotFound").field(name).finish(),
             Self::MissingApiKey => formatter.write_str("MissingApiKey"),
+            Self::MissingWebhookSecret(profile) => {
+                formatter.debug_tuple("MissingWebhookSecret").field(profile).finish()
+            }
             Self::Api { status, .. } => formatter.debug_struct("Api").field("status", status).finish(),
             Self::Connection => formatter.write_str("Connection"),
             Self::Decode => formatter.write_str("Decode"),
