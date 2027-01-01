@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.31.0] - 2027-01-01
+
+### Added
+
+- **billing:** keep subscriptions up to date from Creem webhooks (#21) (66e0763)
+
 ## [0.30.0] - 2027-01-01
 
 ### Added
