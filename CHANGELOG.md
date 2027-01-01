@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.30.0] - 2027-01-01
+
+### Added
+
+- **creem:** receive webhooks and send events (#96) (8267882)
+
 ## [0.29.0] - 2027-01-01
 
 ### Added

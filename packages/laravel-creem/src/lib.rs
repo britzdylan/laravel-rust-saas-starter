@@ -19,6 +19,7 @@ use serde_json::Value;
 mod checkouts;
 mod customers;
 mod discounts;
+mod events;
 mod licenses;
 mod products;
 mod subscriptions;
@@ -29,6 +30,12 @@ mod webhooks;
 pub use checkouts::CheckoutService;
 pub use customers::CustomerService;
 pub use discounts::DiscountService;
+pub use events::{
+    CheckoutCompleted, CreemEvent, DisputeCreated, GrantAccess, PaymentFailed, RefundCreated, RevokeAccess,
+    SubscriptionActive, SubscriptionCanceled, SubscriptionCreated, SubscriptionExpired, SubscriptionPaid,
+    SubscriptionPastDue, SubscriptionPaused, SubscriptionScheduledCancel, SubscriptionTrialing, SubscriptionUnpaid,
+    SubscriptionUpdate,
+};
 pub use licenses::LicenseService;
 pub use products::ProductService;
 pub use subscriptions::SubscriptionService;
@@ -40,7 +47,7 @@ pub use types::{
     SubscriptionItem, SubscriptionListRequest, SubscriptionStatus, Transaction, TransactionListRequest, UpdateBehavior,
     UpdateCustomerRequest, UpdateSubscriptionItem, UpdateSubscriptionRequest,
 };
-pub use webhooks::{sign_creem_webhook, verify_creem_webhook};
+pub use webhooks::{sign_creem_webhook, verify_creem_webhook, webhook};
 
 const DEFAULT_API_URL: &str = "https://api.creem.io/v1";
 const DEFAULT_TEST_API_URL: &str = "https://test-api.creem.io/v1";
@@ -421,6 +428,13 @@ impl ServiceProvider for CreemServiceProvider {
 
             Ok(Creem::from_config(config))
         });
+
+        let path = app.config().section::<CreemConfig>().webhook_path.trim().to_owned();
+        if !path.is_empty() {
+            app.routing().routes(move |route| {
+                route.post(&path, webhook).middleware(verify_creem_webhook("default"));
+            });
+        }
     }
 }
 
