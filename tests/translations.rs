@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 mod common;
 
 use app::actions::account_deletion::{ClosureStep, ClosureSteps};
+use app::actions::api_keys;
 use app::actions::team_deletion::{TeamClosureStep, TeamClosureSteps};
 use app::http::codes;
 use app::http::handlers::{account_deletions, email_changes, notification_preferences, passwords, profiles};
@@ -17,12 +18,13 @@ use app::mail::{
     AccountDeleted, CompleteProfile, ConfirmEmailChange, EmailChangeRequested, GettingStarted, InviteYourTeam,
     OnboardingCheckIn, PasswordChanged, ResetYourPassword, TeamInvitation, VerifyYourEmail, WebhookDisabled, Welcome,
 };
-use app::models::{Team, TeamMembership, TeamRole, User};
+use app::models::{ApiKey, ApiKeyScope, Team, TeamMembership, TeamRole, User};
 use laravel::http::client;
 use laravel::http::client::Attachment;
-use laravel::model::joined;
+use laravel::model::{create, joined};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
 use laravel::{db, lang, mail, queue, storage};
 use serde_json::{Value, json};
 
@@ -1192,6 +1194,62 @@ async fn the_api_key_texts_use_the_language(app: Application) -> laravel::Result
         .assert_redirect_to(&settings)
         .assert_invalid(&["name"])
         .assert_invalid_messages(&[("name", "[de] You can have at most 10 API keys per team.")]);
+
+    Ok(())
+}
+
+#[laravel::test(app = with_german)]
+async fn the_api_key_codes_use_the_language(app: Application) -> laravel::Result<()> {
+    app.get("/login")
+        .header("accept-language", "de")
+        .await
+        .assert_inertia()
+        .satisfies("codes", |codes: Value| {
+            assert_eq!(codes["M_TEAM"], "[de] This is the team of the API key.");
+            assert_eq!(
+                codes["E_API_KEY_SCOPE_MISSING"],
+                "[de] This API key does not have permission to do this."
+            );
+            true
+        });
+
+    let user = User::factory().state(|user, _| user.locale("de")).create().await?;
+    let acme = Team::factory().named("Acme").owner(&user).create().await?;
+
+    let make_key = async |name: &str, scopes: &[ApiKeyScope]| -> laravel::Result<String> {
+        let new = api_keys::new_key().await?;
+        let scopes = scopes.to_vec();
+        create!(ApiKey {
+            team_id: acme.id,
+            created_by: user.id,
+            name: name,
+            key_hash: &new.key_hash,
+            scopes: &scopes,
+            last_used_at: None::<Timestamp>,
+        })
+        .await?;
+
+        Ok(new.plain_text)
+    };
+
+    let read = make_key("CI", &[ApiKeyScope::Read]).await?;
+    let write_only = make_key("Writer", &[ApiKeyScope::Write]).await?;
+
+    let response = app
+        .get("/api/v1/team")
+        .header("accept-language", "de")
+        .header("authorization", format!("Bearer {read}"))
+        .await;
+    response.assert_ok();
+    assert_eq!(response.json()["message"], "M_TEAM");
+
+    let response = app
+        .get("/api/v1/team")
+        .header("accept-language", "de")
+        .header("authorization", format!("Bearer {write_only}"))
+        .await;
+    response.assert_forbidden();
+    assert_eq!(response.json()["message"], "E_API_KEY_SCOPE_MISSING");
 
     Ok(())
 }
