@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.29.0] - 2027-01-01
+
+### Added
+
+- **api:** add /api/v1 with API key sign-in, scopes and limits (20c3db5)
+
 ## [0.28.0] - 2027-01-01
 
 ### Added
