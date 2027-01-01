@@ -148,6 +148,9 @@ function allowCargo([command, ...args]) {
     if (command === 'run') {
         return args.includes('--') && ['list', 'route:list'].includes(args[args.indexOf('--') + 1]);
     }
+    if (command === 'clean') {
+        return args.length > 0 && args.every((arg) => ['--workspace', '--dry-run', '-n'].includes(arg));
+    }
 
     return ['build', 'check', 'clippy', 'info', 'metadata', 'pkgid', 'search', 'test', 'tree'].includes(command);
 }

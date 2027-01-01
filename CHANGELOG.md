@@ -2,6 +2,14 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.32.0] - 2027-01-01
+
+### Added
+
+- **orchestrator:** update clean command handling and documentation (e7f8152)
+- **ci:** add protected files check to CI and release workflows (2f1bc71)
+- **orchestrator:** update instructions for upgrade checks and add follow-up issue process (58d04a1)
+
 ## [0.31.0] - 2027-01-01
 
 ### Added

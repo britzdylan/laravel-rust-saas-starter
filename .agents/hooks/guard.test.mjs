@@ -88,6 +88,9 @@ test('the orchestrator reads, runs the checks and makes the pull request', () =>
         'npm run release',
         'npm run release:check',
         'npm run test:release',
+        'cargo clean --workspace',
+        'cargo clean --dry-run',
+        'cargo clean --workspace --dry-run',
         'rg -n "fn show" src >/dev/null',
     ];
 
@@ -104,6 +107,10 @@ test('the orchestrator cannot change files, force a push or merge', () => {
         'rm -rf src',
         'ls | tee out.txt',
         'cargo fmt',
+        'cargo clean',
+        'cargo clean --release',
+        'cargo clean -p app',
+        'cargo clean --workspace --release',
         'cargo clippy --fix',
         'npm run check:fix',
         'npm run check -- --fix',
