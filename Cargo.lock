@@ -2293,10 +2293,14 @@ dependencies = [
 name = "laravel-creem"
 version = "0.1.0"
 dependencies = [
+ "hmac",
  "laravel-rust",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -2805,7 +2809,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-playground"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "hmac",
  "icu_datetime",

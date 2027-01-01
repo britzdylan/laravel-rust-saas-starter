@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.28.0] - 2027-01-01
+
+### Added
+
+- **creem:** verify the webhook signature (#95) (0c1e8d4)
+
 ## [0.27.0] - 2027-01-01
 
 ### Added
