@@ -15,6 +15,7 @@ pub mod routes;
 pub mod safe_http;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
+pub mod services;
 mod smtp;
 pub mod testing;
 

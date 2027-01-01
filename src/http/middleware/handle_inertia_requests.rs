@@ -20,6 +20,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             Some(user) => team_props(request, user).await?,
             None => (Value::Null, json!([]), no_permissions(), Value::Null),
         };
+        let billing_enabled = laravel::resolve::<laravel_creem::Creem>().await?.is_configured();
         let user = user
             .map(|user| {
                 let avatar_url = user.avatar_url();
@@ -37,6 +38,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             teams => teams,
             team_permissions => team_permissions,
             plan => plan,
+            billing_enabled => billing_enabled,
             // A partial reload must also get it, or the page keeps the message of the last response.
             status => inertia::always(request.session().ok().and_then(|session| session.get::<String>("status"))),
             unread_count => inertia::always(unread_count),

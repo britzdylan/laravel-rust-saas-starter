@@ -1210,6 +1210,7 @@ async fn the_api_key_codes_use_the_language(app: Application) -> laravel::Result
                 codes["E_API_KEY_SCOPE_MISSING"],
                 "[de] This API key does not have permission to do this."
             );
+            assert_eq!(codes["E_BILLING"], "[de] The billing service is not available.");
             true
         });
 

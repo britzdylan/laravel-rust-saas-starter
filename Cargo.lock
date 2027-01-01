@@ -2811,6 +2811,7 @@ dependencies = [
 name = "laravel-rust-playground"
 version = "0.32.0"
 dependencies = [
+ "async-trait",
  "hmac",
  "icu_datetime",
  "icu_decimal",
