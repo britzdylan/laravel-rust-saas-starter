@@ -18,19 +18,26 @@ use serde_json::Value;
 
 mod checkouts;
 mod customers;
+mod discounts;
+mod licenses;
 mod products;
 mod subscriptions;
+mod transactions;
 mod types;
 
 pub use checkouts::CheckoutService;
 pub use customers::CustomerService;
+pub use discounts::DiscountService;
+pub use licenses::LicenseService;
 pub use products::ProductService;
 pub use subscriptions::SubscriptionService;
+pub use transactions::TransactionService;
 pub use types::{
-    CancelMode, Checkout, CheckoutCustomer, CreateCheckoutRequest, CreateProductRequest, Customer, CustomerListRequest,
-    Expandable, Mode, Page, Pagination, Product, ProductListRequest, Subscription, SubscriptionItem,
-    SubscriptionListRequest, SubscriptionStatus, UpdateBehavior, UpdateCustomerRequest, UpdateSubscriptionItem,
-    UpdateSubscriptionRequest,
+    CancelMode, Checkout, CheckoutCustomer, CreateCheckoutRequest, CreateFixedDiscountRequest,
+    CreatePercentageDiscountRequest, CreateProductRequest, Customer, CustomerListRequest, Discount, Expandable,
+    License, LicenseInstance, LicenseStatus, Mode, Page, Pagination, Product, ProductListRequest, Subscription,
+    SubscriptionItem, SubscriptionListRequest, SubscriptionStatus, Transaction, TransactionListRequest, UpdateBehavior,
+    UpdateCustomerRequest, UpdateSubscriptionItem, UpdateSubscriptionRequest,
 };
 
 const DEFAULT_API_URL: &str = "https://api.creem.io/v1";
@@ -171,6 +178,21 @@ impl CreemClient {
     /// Subscription operations on this client.
     pub fn subscriptions(&self) -> SubscriptionService<'_> {
         SubscriptionService::new(self)
+    }
+
+    /// Transaction operations on this client.
+    pub fn transactions(&self) -> TransactionService<'_> {
+        TransactionService::new(self)
+    }
+
+    /// Discount operations on this client.
+    pub fn discounts(&self) -> DiscountService<'_> {
+        DiscountService::new(self)
+    }
+
+    /// License operations on this client.
+    pub fn licenses(&self) -> LicenseService<'_> {
+        LicenseService::new(self)
     }
 
     /// Send a `GET` request and decode the JSON response.

@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.27.0] - 2027-01-01
+
+### Added
+
+- **creem:** add transactions, discounts and licenses (7908134)
+
 ## [0.26.0] - 2026-12-31
 
 ### Added
