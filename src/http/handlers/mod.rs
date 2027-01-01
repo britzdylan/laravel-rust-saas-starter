@@ -1,6 +1,7 @@
 pub mod account_deletions;
 pub mod api;
 pub mod api_keys;
+pub mod api_v1;
 pub mod appearance;
 pub mod avatars;
 pub mod dashboard;

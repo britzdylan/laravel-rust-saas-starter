@@ -1,3 +1,4 @@
+pub mod api_key;
 mod handle_inertia_requests;
 mod locale;
 mod log_context;

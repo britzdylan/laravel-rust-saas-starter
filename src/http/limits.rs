@@ -23,6 +23,13 @@ pub fn signed_in() -> Throttle {
     per_minute(120, "signed-in")
 }
 
+/// Every request of one API key, shared by all v1 routes.
+pub fn api_key(key_id: u64) -> Throttle {
+    Throttle::per_minute(60)
+        .bucket("api-v1")
+        .by(format!("api-key:{key_id}"))
+}
+
 /// Sign-ins from one client, so that it cannot try one password on many addresses.
 pub fn sign_ins() -> Throttle {
     per_minute(20, "sign-in")
