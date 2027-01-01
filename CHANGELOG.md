@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file.
 
+## [0.33.0] - 2027-01-01
+
+### Added
+
+- **billing:** add the billing provider on the Creem package (#99) (86aa2b5)
+
 ## [0.32.0] - 2027-01-01
 
 ### Added
