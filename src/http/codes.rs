@@ -60,6 +60,7 @@ codes![
     M_TEAM => "This is the team of the API key.",
     E_API_KEY_SCOPE_MISSING => "This API key does not have permission to do this.",
     E_BAD_REQUEST => "The request is not valid.",
+    E_BILLING => "The billing service is not available.",
     E_FORBIDDEN => "You don't have permission to do this.",
     E_INVALID_CREDENTIALS => "These credentials do not match our records.",
     E_INVALID_TOKEN => "This password reset token is invalid.",
