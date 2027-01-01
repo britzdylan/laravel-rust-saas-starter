@@ -108,3 +108,6 @@ npm run types:check
 npm run check
 npm run build
 npm run test:e2e
+```
+
+At the end of this step, after the checks, run `cargo clean --workspace` to remove the workspace's build artifacts while keeping the shared dependency cache.
